@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F-Actor 1B: full fine-tuning vs LoRA</title>
+<style>
+:root { --bg:#f6f5f1; --card:#fff; --ink:#1c1f24; --muted:#5d6570; --line:#dcd8cf; --head:#edebe5; --full:#2f6db5; --full-soft:#e6eef9; --lora:#7a4cc2; --lora-soft:#f0e9fa; color-scheme: light }
+* { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif }
+.wrap { max-width:1080px; margin:0 auto; padding:36px max(16px, env(safe-area-inset-left)) 72px; display:grid; gap:30px }
+h1 { font-size:30px; line-height:1.15; margin:0 } h2 { font-size:20px; margin:0 0 10px } h3 { font-size:15px; margin:22px 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em }
+.tw { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:10px }
+table { border-collapse:collapse; width:100%; min-width:640px; font-size:14px }
+th, td { padding:8px 12px; border-top:1px solid var(--line); text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
+thead th { border-top:0; background:var(--head); font-weight:600 } th:first-child, td:first-child { text-align:left; white-space:normal }
+tr.ref td { color:var(--muted) } tr.ours td:first-child { font-weight:600 }
+.pair { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px }
+.meta { font-size:13px; color:var(--muted); margin-bottom:10px } .meta b { color:var(--ink) }
+.side { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+.run { border-radius:8px; padding:10px 12px; display:grid; gap:6px; min-width:0 }
+.run.full { background:var(--full-soft) } .run.lora { background:var(--lora-soft) }
+.run span { font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase } .run.full span { color:var(--full) } .run.lora span { color:var(--lora) }
+audio { width:100% }
+.note { font-size:13px; color:var(--muted) }
+@media (max-width:640px) { .side { grid-template-columns:1fr } }
+</style></head><body><div class="wrap">
+<h1>F-Actor 1B: full fine-tuning vs LoRA r16</h1>
+<section><h2>General modeling results</h2><div class="tw"><table><thead><tr><th>Model</th><th>PPL DAU ↓</th><th>PPL Text ↓</th><th>UTMOS ↑</th><th>WER % audio/text ↓</th><th>Avg. speaking diff (s) ↓</th></tr></thead><tbody>
+<tr class="ref"><td>Behaviour-SD test set (ground truth)</td><td>–</td><td>–</td><td>3.78</td><td>4.5</td><td>15.44</td></tr>
+<tr class="ref"><td>F-Actor paper (word, delay 2, BC/I tok.)</td><td>23.38</td><td>1.56</td><td>3.39</td><td>19.19</td><td>14.75</td></tr>
+<tr class="ours"><td>Run 1 · full fine-tuning</td><td>23.32</td><td>1.57</td><td>3.40</td><td>8.93</td><td>11.70</td></tr>
+<tr class="ours"><td>Run 2 · LoRA r16</td><td>27.41</td><td>1.59</td><td>3.33</td><td>11.73</td><td>13.04</td></tr>
+</tbody></table></div></section>
+<section><h2>Instruction-following results</h2><div class="tw"><table><thead><tr><th>Model</th><th>Correct start % ↑</th><th>Spk. sim. ↑</th><th>Spk. drift ↓</th><th>Narrative (1–5) ↑</th><th>BC corr. ↑</th><th>Inter. corr. ↑</th></tr></thead><tbody>
+<tr class="ref"><td>Behaviour-SD test set (ground truth)</td><td>100.00</td><td>0.62</td><td>0.62</td><td>3.90±0.03</td><td>0.92</td><td>0.74</td></tr>
+<tr class="ref"><td>F-Actor paper (word, delay 2, BC/I tok.)</td><td>100.0</td><td>0.54</td><td>0.62</td><td>2.49±0.02</td><td>0.48</td><td>0.28</td></tr>
+<tr class="ours"><td>Run 1 · full fine-tuning</td><td>99.6</td><td>0.54</td><td>0.63</td><td>2.42±0.03</td><td>0.59</td><td>0.24</td></tr>
+<tr class="ours"><td>Run 2 · LoRA r16</td><td>99.8</td><td>0.52</td><td>0.63</td><td>2.33±0.05</td><td>0.50</td><td>0.13</td></tr>
+</tbody></table></div></section>
+<section><h2>Turn-taking</h2><div class="tw"><table><thead><tr><th>Model</th><th>IPU</th><th>Pause</th><th>Gap</th><th>Overl.</th></tr></thead><tbody>
+<tr class="ours"><td>Run 1 · full fine-tuning (ours)</td><td>55.9s</td><td>9.3s</td><td>3.9s</td><td>4.2s</td></tr>
+<tr class="ours"><td>Run 2 · LoRA r16 (ours)</td><td>55.2s</td><td>8.3s</td><td>3.6s</td><td>3.9s</td></tr>
+<tr class="ref"><td>Ours (best), paper</td><td>59.3s</td><td>10.4s</td><td>3.0s</td><td>5.4s</td></tr>
+<tr class="ref"><td>Ground Truth (Beh.-SD), paper</td><td>55.8s</td><td>10.8s</td><td>3.8s</td><td>3.0s</td></tr>
+</tbody></table></div></section>
+<section><h2>Listening</h2><p class="note">Same prompt for both runs. Stereo: speaker 1 left, speaker 2 right. Playing one clip pauses the others.</p>
+<h3>Interruption control</h3>
+<div class="pair"><div class="meta">soda 199 · speaker 2 interruptions: asked 4, full FT 4, LoRA 0</div><div class="side">
+<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/01_interruptions_soda199_A_full-ft.mp3"></audio></div>
+<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/01_interruptions_soda199_B_lora-r16.mp3"></audio></div></div></div>
+<div class="pair"><div class="meta">soda 1257 · speaker 2 interruptions: asked 3, full FT 3, LoRA 0</div><div class="side">
+<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/02_interruptions_soda1257_A_full-ft.mp3"></audio></div>
+<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/02_interruptions_soda1257_B_lora-r16.mp3"></audio></div></div></div>
+<div class="pair"><div class="meta">soda 2243 · speaker 2 interruptions: asked 3, full FT 3, LoRA 1</div><div class="side">
+<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/03_interruptions_soda2243_A_full-ft.mp3"></audio></div>
+<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/03_interruptions_soda2243_B_lora-r16.mp3"></audio></div></div></div>
+<h3>Backchannel control</h3>
+<div class="pair"><div class="meta">soda 530 · speaker 2 backchannels: asked 11, full FT 8, LoRA 0</div><div class="side">
+<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/04_backchannels_soda530_A_full-ft.mp3"></audio></div>
+<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/04_backchannels_soda530_B_lora-r16.mp3"></audio></div></div></div>
+<div class="pair"><div class="meta">soda 1268 · speaker 2 backchannels: asked 7, full FT 7, LoRA 1</div><div class="side">
+<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/05_backchannels_soda1268_A_full-ft.mp3"></audio></div>
+<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/05_backchannels_soda1268_B_lora-r16.mp3"></audio></div></div></div>
+<div class="pair"><div class="meta">soda 1565 · speaker 2 backchannels: asked 8, full FT 6, LoRA 0</div><div class="side">
+<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/06_backchannels_soda1565_A_full-ft.mp3"></audio></div>
+<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/06_backchannels_soda1565_B_lora-r16.mp3"></audio></div></div></div>
+<h3>Both follow the prompt</h3>
+<div class="pair"><div class="meta">soda 577 · speaker 2 backchannels: asked 5, full FT 5, LoRA 5 · speaker 2 interruptions: asked 1, full FT 0, LoRA 0</div><div class="side">
+<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/07_both-good_soda577_A_full-ft.mp3"></audio></div>
+<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/07_both-good_soda577_B_lora-r16.mp3"></audio></div></div></div>
+<div class="pair"><div class="meta">soda 291 · speaker 2 backchannels: asked 3, full FT 3, LoRA 1 · speaker 2 interruptions: asked 0, full FT 0, LoRA 0</div><div class="side">
+<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/08_both-good_soda291_A_full-ft.mp3"></audio></div>
+<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/08_both-good_soda291_B_lora-r16.mp3"></audio></div></div></div>
+<h3>Short LoRA outputs</h3>
+<div class="pair"><div class="meta">soda 2187 · speaker 2 backchannels: asked 8, full FT 8, LoRA 0</div><div class="side">
+<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/09_lora-collapse_soda2187_A_full-ft.mp3"></audio></div>
+<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/09_lora-collapse_soda2187_B_lora-r16.mp3"></audio></div></div></div>
+<div class="pair"><div class="meta">soda 1070 · speaker 2 backchannels: asked 5, full FT 3, LoRA 0</div><div class="side">
+<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/10_lora-collapse_soda1070_A_full-ft.mp3"></audio></div>
+<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/10_lora-collapse_soda1070_B_lora-r16.mp3"></audio></div></div></div>
+<h3>Earlier samples</h3>
+<div class="pair"><div class="meta">soda 3 · speaker 2 backchannels: asked 10, full FT 2, LoRA 2 · speaker 2 interruptions: asked 0, full FT 0, LoRA 2</div><div class="side">
+<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/11_earlier-sample_soda3_A_full-ft.mp3"></audio></div>
+<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/11_earlier-sample_soda3_B_lora-r16.mp3"></audio></div></div></div>
+<div class="pair"><div class="meta">soda 8 · speaker 2 backchannels: asked 0, full FT 1, LoRA 2 · speaker 2 interruptions: asked 1, full FT 1, LoRA 0</div><div class="side">
+<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/12_earlier-sample_soda8_A_full-ft.mp3"></audio></div>
+<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/12_earlier-sample_soda8_B_lora-r16.mp3"></audio></div></div></div>
+<div class="pair"><div class="meta">soda 10 · speaker 2 backchannels: asked 1, full FT 1, LoRA 2 · speaker 2 interruptions: asked 0, full FT 1, LoRA 0</div><div class="side">
+<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/13_earlier-sample_soda10_A_full-ft.mp3"></audio></div>
+<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/13_earlier-sample_soda10_B_lora-r16.mp3"></audio></div></div></div>
+</section></div>
+<script>const A=[...document.querySelectorAll('audio')];A.forEach(a=>a.addEventListener('play',()=>A.forEach(o=>o!==a&&o.pause())));</script>
+</body></html>
