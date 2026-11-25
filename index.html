@@ -6,7 +6,7 @@
 * { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif }
 .wrap { max-width:1080px; margin:0 auto; padding:36px max(16px, env(safe-area-inset-left)) 72px; display:grid; gap:30px }
 h1 { font-size:30px; line-height:1.15; margin:0 } h2 { font-size:20px; margin:0 0 10px } h3 { font-size:15px; margin:22px 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em }
-.tw { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:10px }
+.tw td { white-space:normal } .tw { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:10px }
 table { border-collapse:collapse; width:100%; min-width:640px; font-size:14px }
 th, td { padding:8px 12px; border-top:1px solid var(--line); text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
 thead th { border-top:0; background:var(--head); font-weight:600 } th:first-child, td:first-child { text-align:left; white-space:normal }
@@ -22,6 +22,16 @@ audio { width:100% }
 @media (max-width:640px) { .side { grid-template-columns:1fr } }
 </style></head><body><div class="wrap">
 <h1>F-Actor 1B: full fine-tuning vs LoRA r16</h1>
+<section><h2>Training setup</h2><div class="tw"><table><thead><tr><th></th><th>Run 1 · full fine-tuning</th><th>Run 2 · LoRA r16</th></tr></thead><tbody>
+<tr><td>Trained</td><td>all weights</td><td>LoRA on q, k, v, o, gate, up, down in all 16 blocks + audio embeddings, DSU head, speaker projection, tied text embedding</td></tr>
+<tr><td>LoRA</td><td>–</td><td>rank 16, alpha 32, dropout 0.05</td></tr>
+<tr><td>Trainable parameters</td><td>1.38B (100%)</td><td>407M (29.5%), of which 11.3M adapters</td></tr>
+<tr><td>Learning rate</td><td>5e-5</td><td>2e-4</td></tr>
+<tr><td>Effective batch</td><td colspan="2">32 (1 per GPU × 4 GPUs × 8 accumulation), 4 × H100 80GB</td></tr>
+<tr><td>Best checkpoint (eval loss)</td><td>step 47k (0.4474)</td><td>step 74k (0.4692)</td></tr>
+<tr><td>Training time</td><td>16 h 39 min (55.5k steps)</td><td>26 h 35 min (79.5k steps)</td></tr>
+</tbody></table></div></section>
+
 <section><h2>General modeling results</h2><div class="tw"><table><thead><tr><th>Model</th><th>PPL DAU ↓</th><th>PPL Text ↓</th><th>UTMOS ↑</th><th>WER % audio/text ↓</th><th>Avg. speaking diff (s) ↓</th></tr></thead><tbody>
 <tr class="ref"><td>Behaviour-SD test set (ground truth)</td><td>–</td><td>–</td><td>3.78</td><td>4.5</td><td>15.44</td></tr>
 <tr class="ref"><td>F-Actor paper (word, delay 2, BC/I tok.)</td><td>23.38</td><td>1.56</td><td>3.39</td><td>19.19</td><td>14.75</td></tr>
@@ -39,6 +49,10 @@ audio { width:100% }
 <tr class="ours"><td>Run 2 · LoRA r16 (ours)</td><td>55.2s</td><td>8.3s</td><td>3.6s</td><td>3.9s</td></tr>
 <tr class="ref"><td>Ours (best), paper</td><td>59.3s</td><td>10.4s</td><td>3.0s</td><td>5.4s</td></tr>
 <tr class="ref"><td>Ground Truth (Beh.-SD), paper</td><td>55.8s</td><td>10.8s</td><td>3.8s</td><td>3.0s</td></tr>
+</tbody></table></div></section>
+<section><h2>Dialogue length</h2><div class="tw"><table><thead><tr><th>Model</th><th>Under 15 s</th><th>Under 30 s</th><th>Average length</th></tr></thead><tbody>
+<tr class="ours"><td>Run 1 · full fine-tuning</td><td>5 / 500</td><td>11 / 500</td><td>59.7 s</td></tr>
+<tr class="ours"><td>Run 2 · LoRA r16</td><td>15 / 500</td><td>49 / 500</td><td>59.0 s</td></tr>
 </tbody></table></div></section>
 <section><h2>Listening</h2><p class="note">Same prompt for both runs. Stereo: speaker 1 left, speaker 2 right. Playing one clip pauses the others.</p>
 <h3>Interruption control</h3>
