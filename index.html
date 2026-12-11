@@ -48,11 +48,11 @@ audio { width:100%; height:34px }
 
 <header>
   <h1>F-Actor 1B: Full Fine-Tuning vs. LoRA Sweep</h1>
-  <p class="subh">Llama-3.2-1B-Instruct · 500 Behaviour-SD test dialogues · 7 backbone capacity levels (0% → 100%) + ΔW SVD.</p>
+  <p class="subh">Llama-3.2-1B-Instruct · 500 Behaviour-SD test dialogues · 7 backbone capacity levels (0% → 100%).</p>
   <div class="takeaways">
     <div class="tk"><b>LoRA r=64 all (4.7% LLM) beats Full FT</b>Better UTMOS (3.43), WER (7.72%), Narrative (2.59), Dialogue (2.87), Spk. Sim (0.543), Interruption (0.28), and Overlap (3.3s).</div>
-    <div class="tk"><b>MLPs are the breaking point</b>Dropping MLPs at fixed r=16 (q/v) inflates WER 2.5× (11.7% → 29.8%) and kills interruption control (0.05, n.s.) — predicted by SVD (MLP eff. rank ≈ 1820).</div>
-    <div class="tk"><b>Pretrained embeddings: Rank-2 shift</b>Freezing pretrained rows (r=16+7tok) cuts total trainable to 10.4% (144M), trading +3.6 pp WER because embed_tokens has rel_fro=0.673 with r@90%=2.</div>
+    <div class="tk"><b>MLPs are the breaking point</b>Dropping MLPs at fixed r=16 (q/v) inflates WER 2.5× (11.7% → 29.8%), halves BC (0.50 → 0.24), and drops interruption control to noise (0.05, n.s.).</div>
+    <div class="tk"><b>7-new-tokens only (10.4% total trainable)</b>Freezing pretrained text-embedding rows (r=16+7tok) drops trainable weights to 144M, cuts &lt;30s collapses 41% (49 → 29), and lifts Interruption (0.13 → 0.20), trading +3.6 pp WER.</div>
   </div>
 </header>
 
@@ -79,11 +79,10 @@ audio { width:100%; height:34px }
 </section>
 
 <section>
-  <h2>Phase transitions &amp; ΔW spectral rank</h2>
-  <div class="charts">
-    <div class="ccard">
-      <h3>WER % (red ↓) &amp; Narrative 1–5 (green ↑)</h3>
-      <svg viewBox="0 0 540 250" class="svg" role="img" aria-label="WER and Narrative across backbone capacity">
+  <h2>Phase transitions across backbone capacity</h2>
+  <div class="ccard" style="max-width:740px">
+    <h3>WER % (red ↓) &amp; Narrative 1–5 (green ↑)</h3>
+    <svg viewBox="0 0 540 250" class="svg" role="img" aria-label="WER and Narrative across backbone capacity">
 <line x1="232.7" y1="28" x2="232.7" y2="208" stroke="#d97706" stroke-width="1.2" stroke-dasharray="4 3"/>
 <text x="237.7" y="39" font-size="10" font-weight="600" fill="#b45309">+MLPs (2.5× lower WER)</text>
 <line x1="46" y1="208.0" x2="494" y2="208.0" stroke="#eceae3"/>
@@ -145,55 +144,6 @@ audio { width:100%; height:34px }
 <circle cx="494.0" cy="97.5" r="3.4" fill="#059669" stroke="#fff" stroke-width="1.2"/>
 <text x="488.0" y="88.5" text-anchor="end" font-size="9.5" font-weight="600" fill="#047857">2.42</text>
 </svg>
-    </div>
-    <div class="ccard">
-      <h3>SVD of ΔW = W<sub>Full FT</sub> − W<sub>Base</sub> (dark: r@90%, light: eff. rank)</h3>
-      <svg viewBox="0 0 560 250" class="svg" role="img" aria-label="SVD r@90% and effective rank of delta W">
-<line x1="80.0" y1="18" x2="80.0" y2="218" stroke="#eceae3"/>
-<text x="80.0" y="244" text-anchor="middle" font-size="10" fill="#5d6570">0</text>
-<line x1="168.4" y1="18" x2="168.4" y2="218" stroke="#eceae3"/>
-<text x="168.4" y="244" text-anchor="middle" font-size="10" fill="#5d6570">500</text>
-<line x1="256.8" y1="18" x2="256.8" y2="218" stroke="#eceae3"/>
-<text x="256.8" y="244" text-anchor="middle" font-size="10" fill="#5d6570">1000</text>
-<line x1="345.1" y1="18" x2="345.1" y2="218" stroke="#eceae3"/>
-<text x="345.1" y="244" text-anchor="middle" font-size="10" fill="#5d6570">1500</text>
-<line x1="433.5" y1="18" x2="433.5" y2="218" stroke="#eceae3"/>
-<text x="433.5" y="244" text-anchor="middle" font-size="10" fill="#5d6570">2000</text>
-<text x="73" y="33" text-anchor="end" font-size="10.5" font-weight="600" fill="#1c1f24">MLP down</text>
-<rect x="80" y="22" width="327.5" height="14" rx="3" fill="#059669" fill-opacity="0.24"/>
-<rect x="80" y="22" width="234.1" height="14" rx="3" fill="#059669" fill-opacity="0.9"/>
-<text x="448" y="33" font-size="10" fill="#5d6570">r90=1325 · Δ=0.49</text>
-<text x="73" y="58" text-anchor="end" font-size="10.5" font-weight="600" fill="#1c1f24">MLP up</text>
-<rect x="80" y="47" width="319.6" height="14" rx="3" fill="#059669" fill-opacity="0.24"/>
-<rect x="80" y="47" width="220.0" height="14" rx="3" fill="#059669" fill-opacity="0.9"/>
-<text x="448" y="58" font-size="10" fill="#5d6570">r90=1245 · Δ=0.48</text>
-<text x="73" y="83" text-anchor="end" font-size="10.5" font-weight="600" fill="#1c1f24">MLP gate</text>
-<rect x="80" y="72" width="317.9" height="14" rx="3" fill="#10b981" fill-opacity="0.24"/>
-<rect x="80" y="72" width="217.9" height="14" rx="3" fill="#10b981" fill-opacity="0.9"/>
-<text x="448" y="83" font-size="10" fill="#5d6570">r90=1233 · Δ=0.40</text>
-<text x="73" y="108" text-anchor="end" font-size="10.5" font-weight="600" fill="#1c1f24">Attn o</text>
-<rect x="80" y="97" width="252.1" height="14" rx="3" fill="#2563eb" fill-opacity="0.24"/>
-<rect x="80" y="97" width="136.9" height="14" rx="3" fill="#2563eb" fill-opacity="0.9"/>
-<text x="448" y="108" font-size="10" fill="#5d6570">r90=775 · Δ=0.49</text>
-<text x="73" y="133" text-anchor="end" font-size="10.5" font-weight="600" fill="#1c1f24">Attn q</text>
-<rect x="80" y="122" width="222.0" height="14" rx="3" fill="#3b82f6" fill-opacity="0.24"/>
-<rect x="80" y="122" width="104.8" height="14" rx="3" fill="#3b82f6" fill-opacity="0.9"/>
-<text x="448" y="133" font-size="10" fill="#5d6570">r90=593 · Δ=0.32</text>
-<text x="73" y="158" text-anchor="end" font-size="10.5" font-weight="600" fill="#1c1f24">Attn v</text>
-<rect x="80" y="147" width="82.0" height="14" rx="3" fill="#60a5fa" fill-opacity="0.24"/>
-<rect x="80" y="147" width="58.3" height="14" rx="3" fill="#60a5fa" fill-opacity="0.9"/>
-<text x="448" y="158" font-size="10" fill="#5d6570">r90=330 · Δ=0.50</text>
-<text x="73" y="183" text-anchor="end" font-size="10.5" font-weight="600" fill="#1c1f24">Attn k</text>
-<rect x="80" y="172" width="70.2" height="14" rx="3" fill="#93c5fd" fill-opacity="0.24"/>
-<rect x="80" y="172" width="40.4" height="14" rx="3" fill="#93c5fd" fill-opacity="0.9"/>
-<text x="448" y="183" font-size="10" fill="#5d6570">r90=228 · Δ=0.23</text>
-<text x="73" y="208" text-anchor="end" font-size="10.5" font-weight="600" fill="#1c1f24">embed_tok</text>
-<rect x="80" y="197" width="217.9" height="14" rx="3" fill="#7c3aed" fill-opacity="0.24"/>
-<rect x="80" y="197" width="2.5" height="14" rx="3" fill="#7c3aed" fill-opacity="0.9"/>
-<text x="448" y="208" font-size="10" fill="#5d6570">r90=2 · Δ=0.67</text>
-</svg>
-      <p class="note" style="margin:0;font-size:12px">Computed on Run 1 Full FT minus untouched Llama-3.2-1B-Instruct (mean across 16 blocks + embed_tokens). r90 = singular values for 90% energy; Δ = ‖ΔW‖<sub>F</sub> / ‖W<sub>Base</sub>‖<sub>F</sub>.</p>
-    </div>
   </div>
 </section>
 
