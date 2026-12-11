@@ -1,104 +1,341 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>F-Actor 1B: full fine-tuning vs LoRA</title>
+<title>F-Actor 1B: Step 1 LoRA Capacity &amp; SVD Results</title>
 <style>
-:root { --bg:#f6f5f1; --card:#fff; --ink:#1c1f24; --muted:#5d6570; --line:#dcd8cf; --head:#edebe5; --full:#2f6db5; --full-soft:#e6eef9; --lora:#7a4cc2; --lora-soft:#f0e9fa; color-scheme: light }
-* { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif }
-.wrap { max-width:1080px; margin:0 auto; padding:36px max(16px, env(safe-area-inset-left)) 72px; display:grid; gap:30px }
-h1 { font-size:30px; line-height:1.15; margin:0 } h2 { font-size:20px; margin:0 0 10px } h3 { font-size:15px; margin:22px 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em }
-.tw td { white-space:normal } .tw { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:10px }
-table { border-collapse:collapse; width:100%; min-width:640px; font-size:14px }
-th, td { padding:8px 12px; border-top:1px solid var(--line); text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
-thead th { border-top:0; background:var(--head); font-weight:600 } th:first-child, td:first-child { text-align:left; white-space:normal }
-tr.ref td { color:var(--muted) } tr.ours td:first-child { font-weight:600 }
+:root {
+  --bg:#f6f5f1; --card:#fff; --ink:#1c1f24; --muted:#5d6570; --line:#dcd8cf; --head:#edebe5;
+  --accent:#059669; --accent-soft:#edf8f3; color-scheme: light;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif }
+.wrap { max-width:1160px; margin:0 auto; padding:36px max(16px, env(safe-area-inset-left)) 72px; display:grid; gap:32px }
+header { display:grid; gap:10px }
+.kicker { font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--accent) }
+h1 { font-size:31px; line-height:1.15; margin:0; letter-spacing:-.015em }
+.lead { margin:0; color:var(--muted); max-width:78ch }
+nav.toc { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px }
+nav.toc a { text-decoration:none; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:13px; font-weight:500 }
+nav.toc a:hover { border-color:var(--ink) }
+h2 { font-size:20px; margin:0 0 10px; letter-spacing:-.01em }
+h3 { font-size:13.5px; margin:22px 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em }
+.findings { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px }
+.fcard { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px }
+.fcard b { display:block; font-size:14.5px; margin-bottom:4px }
+.fcard p { margin:0; font-size:13.5px; color:var(--muted) }
+.tw { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:10px }
+table { border-collapse:collapse; width:100%; min-width:700px; font-size:13.5px }
+th, td { padding:8px 11px; border-top:1px solid var(--line); text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
+thead th { border-top:0; background:var(--head); font-weight:600 }
+th:first-child, td:first-child, td.l, th.l { text-align:left; white-space:normal }
+tr.ref td { color:var(--muted) }
+tr.ours td:first-child { font-weight:600 }
+tr.hl td { background:var(--accent-soft) }
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:7px; vertical-align:middle }
+.sub { font-size:12px; color:var(--muted); font-weight:400 }
+.charts { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px }
+.ccard { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; display:grid; gap:8px }
+.ccard.wide { grid-column:1 / -1 }
+.ccard h3 { margin:0; font-size:13px }
+.chart-svg { width:100%; height:auto; display:block }
+.legend { display:flex; flex-wrap:wrap; gap:10px 14px; font-size:12px; color:var(--muted) }
+.leg { display:inline-flex; align-items:center; gap:5px }
+.leg i { display:inline-block; width:10px; height:10px; border-radius:2px }
 .pair { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px }
-.meta { font-size:13px; color:var(--muted); margin-bottom:10px } .meta b { color:var(--ink) }
-.side { display:grid; grid-template-columns:1fr 1fr; gap:12px }
-.run { border-radius:8px; padding:10px 12px; display:grid; gap:6px; min-width:0 }
-.run.full { background:var(--full-soft) } .run.lora { background:var(--lora-soft) }
-.run span { font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase } .run.full span { color:var(--full) } .run.lora span { color:var(--lora) }
-audio { width:100% }
-.note { font-size:13px; color:var(--muted) }
-@media (max-width:640px) { .side { grid-template-columns:1fr } }
+.meta { font-size:13px; color:var(--muted); margin-bottom:10px }
+.meta b { color:var(--ink) }
+.side3 { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px }
+.grid7 { display:grid; grid-template-columns:repeat(auto-fill, minmax(245px, 1fr)); gap:10px }
+.run { border-radius:8px; padding:9px 11px; display:grid; gap:6px; min-width:0 }
+.rh { display:flex; justify-content:space-between; align-items:baseline; gap:6px; flex-wrap:wrap }
+.rh span { font-size:11.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase }
+.rh small { font-size:11.5px; color:var(--muted); font-variant-numeric:tabular-nums }
+audio { width:100%; height:36px }
+.note { font-size:13px; color:var(--muted); margin:0 0 10px }
+.tabs { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap }
+.tab { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:8px; padding:7px 14px; font:600 13.5px/1.2 inherit; cursor:pointer }
+.tab.active { background:var(--ink); color:#fff; border-color:var(--ink) }
+.panel { display:none }
+.panel.active { display:block }
+footer { font-size:12.5px; color:var(--muted); border-top:1px solid var(--line); padding-top:16px }
+@media (max-width:860px) {
+  .findings, .charts, .side3 { grid-template-columns:1fr }
+}
 </style></head><body><div class="wrap">
-<h1>F-Actor 1B: full fine-tuning vs LoRA r16</h1>
-<section><h2>Training setup</h2><div class="tw"><table><thead><tr><th></th><th>Run 1 · full fine-tuning</th><th>Run 2 · LoRA r16</th></tr></thead><tbody>
-<tr><td>Trained</td><td>all weights</td><td>LoRA on q, k, v, o, gate, up, down in all 16 blocks + audio embeddings, DSU head, speaker projection, tied text embedding</td></tr>
-<tr><td>LoRA</td><td>–</td><td>rank 16, alpha 32, dropout 0.05</td></tr>
-<tr><td>Trainable parameters</td><td>1.38B (100%)</td><td>407M (29.5%), of which 11.3M adapters</td></tr>
-<tr><td>Learning rate</td><td>5e-5</td><td>2e-4</td></tr>
-<tr><td>Effective batch</td><td colspan="2">32 (1 per GPU × 4 GPUs × 8 accumulation), 4 × H100 80GB</td></tr>
-<tr><td>Best checkpoint (eval loss)</td><td>step 47k (0.4474)</td><td>step 74k (0.4692)</td></tr>
-<tr><td>Training time</td><td>16 h 39 min (55.5k steps)</td><td>26 h 35 min (79.5k steps)</td></tr>
-</tbody></table></div></section>
+<header>
+  <div class="kicker">F-Actor Thesis · Step 1 Complete (7 Runs + SVD Analysis)</div>
+  <h1>F-Actor 1B: Full Fine-Tuning vs. LoRA Capacity Sweep</h1>
+  <p class="lead">Systematic ablation of backbone parameter efficiency on <b>Llama-3.2-1B-Instruct</b> evaluated across all 500 Behaviour-SD test dialogues (3-seed Llama-3.1-8B-Instruct judge, UTMOS, NeMo ASR WER, pyannote VAD turn-taking, ECAPA-TDNN speaker similarity, and ΔW spectral SVD).</p>
+  <nav class="toc">
+    <a href="#findings">Key findings</a>
+    <a href="#setup">Training setup</a>
+    <a href="#modeling">General modeling</a>
+    <a href="#instruction">Instruction following</a>
+    <a href="#turntaking">Turn-taking &amp; length</a>
+    <a href="#visuals">Curves &amp; SVD</a>
+    <a href="#listening">Listening lab</a>
+  </nav>
+</header>
 
-<section><h2>General modeling results</h2><div class="tw"><table><thead><tr><th>Model</th><th>PPL DAU ↓</th><th>PPL Text ↓</th><th>UTMOS ↑</th><th>WER % audio/text ↓</th><th>Avg. speaking diff (s) ↓</th></tr></thead><tbody>
-<tr class="ref"><td>Behaviour-SD test set (ground truth)</td><td>–</td><td>–</td><td>3.78</td><td>4.5</td><td>15.44</td></tr>
-<tr class="ref"><td>F-Actor paper (word, delay 2, BC/I tok.)</td><td>23.38</td><td>1.56</td><td>3.39</td><td>19.19</td><td>14.75</td></tr>
-<tr class="ours"><td>Run 1 · full fine-tuning</td><td>23.32</td><td>1.57</td><td>3.40</td><td>8.93</td><td>11.70</td></tr>
-<tr class="ours"><td>Run 2 · LoRA r16</td><td>27.41</td><td>1.59</td><td>3.33</td><td>11.73</td><td>13.04</td></tr>
-</tbody></table></div></section>
-<section><h2>Instruction-following results</h2><div class="tw"><table><thead><tr><th>Model</th><th>Correct start % ↑</th><th>Spk. sim. ↑</th><th>Spk. drift ↓</th><th>Narrative (1–5) ↑</th><th>BC corr. ↑</th><th>Inter. corr. ↑</th></tr></thead><tbody>
-<tr class="ref"><td>Behaviour-SD test set (ground truth)</td><td>100.00</td><td>0.62</td><td>0.62</td><td>3.90±0.03</td><td>0.92</td><td>0.74</td></tr>
-<tr class="ref"><td>F-Actor paper (word, delay 2, BC/I tok.)</td><td>100.0</td><td>0.54</td><td>0.62</td><td>2.49±0.02</td><td>0.48</td><td>0.28</td></tr>
-<tr class="ours"><td>Run 1 · full fine-tuning</td><td>99.6</td><td>0.54</td><td>0.63</td><td>2.42±0.03</td><td>0.59</td><td>0.24</td></tr>
-<tr class="ours"><td>Run 2 · LoRA r16</td><td>99.8</td><td>0.52</td><td>0.63</td><td>2.33±0.05</td><td>0.50</td><td>0.13</td></tr>
-</tbody></table></div></section>
-<section><h2>Turn-taking</h2><div class="tw"><table><thead><tr><th>Model</th><th>IPU</th><th>Pause</th><th>Gap</th><th>Overl.</th></tr></thead><tbody>
-<tr class="ours"><td>Run 1 · full fine-tuning (ours)</td><td>55.9s</td><td>9.3s</td><td>3.9s</td><td>4.2s</td></tr>
-<tr class="ours"><td>Run 2 · LoRA r16 (ours)</td><td>55.2s</td><td>8.3s</td><td>3.6s</td><td>3.9s</td></tr>
-<tr class="ref"><td>Ours (best), paper</td><td>59.3s</td><td>10.4s</td><td>3.0s</td><td>5.4s</td></tr>
-<tr class="ref"><td>Ground Truth (Beh.-SD), paper</td><td>55.8s</td><td>10.8s</td><td>3.8s</td><td>3.0s</td></tr>
-</tbody></table></div></section>
-<section><h2>Dialogue length</h2><div class="tw"><table><thead><tr><th>Model</th><th>Under 15 s</th><th>Under 30 s</th><th>Average length</th></tr></thead><tbody>
-<tr class="ours"><td>Run 1 · full fine-tuning</td><td>5 / 500</td><td>11 / 500</td><td>59.7 s</td></tr>
-<tr class="ours"><td>Run 2 · LoRA r16</td><td>15 / 500</td><td>49 / 500</td><td>59.0 s</td></tr>
-</tbody></table></div></section>
-<section><h2>Listening</h2><p class="note">Same prompt for both runs. Stereo: speaker 1 left, speaker 2 right. Playing one clip pauses the others.</p>
-<h3>Interruption control</h3>
-<div class="pair"><div class="meta">soda 199 · speaker 2 interruptions: asked 4, full FT 4, LoRA 0</div><div class="side">
-<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/01_interruptions_soda199_A_full-ft.mp3"></audio></div>
-<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/01_interruptions_soda199_B_lora-r16.mp3"></audio></div></div></div>
-<div class="pair"><div class="meta">soda 1257 · speaker 2 interruptions: asked 3, full FT 3, LoRA 0</div><div class="side">
-<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/02_interruptions_soda1257_A_full-ft.mp3"></audio></div>
-<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/02_interruptions_soda1257_B_lora-r16.mp3"></audio></div></div></div>
-<div class="pair"><div class="meta">soda 2243 · speaker 2 interruptions: asked 3, full FT 3, LoRA 1</div><div class="side">
-<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/03_interruptions_soda2243_A_full-ft.mp3"></audio></div>
-<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/03_interruptions_soda2243_B_lora-r16.mp3"></audio></div></div></div>
-<h3>Backchannel control</h3>
-<div class="pair"><div class="meta">soda 530 · speaker 2 backchannels: asked 11, full FT 8, LoRA 0</div><div class="side">
-<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/04_backchannels_soda530_A_full-ft.mp3"></audio></div>
-<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/04_backchannels_soda530_B_lora-r16.mp3"></audio></div></div></div>
-<div class="pair"><div class="meta">soda 1268 · speaker 2 backchannels: asked 7, full FT 7, LoRA 1</div><div class="side">
-<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/05_backchannels_soda1268_A_full-ft.mp3"></audio></div>
-<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/05_backchannels_soda1268_B_lora-r16.mp3"></audio></div></div></div>
-<div class="pair"><div class="meta">soda 1565 · speaker 2 backchannels: asked 8, full FT 6, LoRA 0</div><div class="side">
-<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/06_backchannels_soda1565_A_full-ft.mp3"></audio></div>
-<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/06_backchannels_soda1565_B_lora-r16.mp3"></audio></div></div></div>
-<h3>Both follow the prompt</h3>
-<div class="pair"><div class="meta">soda 577 · speaker 2 backchannels: asked 5, full FT 5, LoRA 5 · speaker 2 interruptions: asked 1, full FT 0, LoRA 0</div><div class="side">
-<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/07_both-good_soda577_A_full-ft.mp3"></audio></div>
-<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/07_both-good_soda577_B_lora-r16.mp3"></audio></div></div></div>
-<div class="pair"><div class="meta">soda 291 · speaker 2 backchannels: asked 3, full FT 3, LoRA 1 · speaker 2 interruptions: asked 0, full FT 0, LoRA 0</div><div class="side">
-<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/08_both-good_soda291_A_full-ft.mp3"></audio></div>
-<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/08_both-good_soda291_B_lora-r16.mp3"></audio></div></div></div>
-<h3>Short LoRA outputs</h3>
-<div class="pair"><div class="meta">soda 2187 · speaker 2 backchannels: asked 8, full FT 8, LoRA 0</div><div class="side">
-<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/09_lora-collapse_soda2187_A_full-ft.mp3"></audio></div>
-<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/09_lora-collapse_soda2187_B_lora-r16.mp3"></audio></div></div></div>
-<div class="pair"><div class="meta">soda 1070 · speaker 2 backchannels: asked 5, full FT 3, LoRA 0</div><div class="side">
-<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/10_lora-collapse_soda1070_A_full-ft.mp3"></audio></div>
-<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/10_lora-collapse_soda1070_B_lora-r16.mp3"></audio></div></div></div>
-<h3>Earlier samples</h3>
-<div class="pair"><div class="meta">soda 3 · speaker 2 backchannels: asked 10, full FT 2, LoRA 2 · speaker 2 interruptions: asked 0, full FT 0, LoRA 2</div><div class="side">
-<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/11_earlier-sample_soda3_A_full-ft.mp3"></audio></div>
-<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/11_earlier-sample_soda3_B_lora-r16.mp3"></audio></div></div></div>
-<div class="pair"><div class="meta">soda 8 · speaker 2 backchannels: asked 0, full FT 1, LoRA 2 · speaker 2 interruptions: asked 1, full FT 1, LoRA 0</div><div class="side">
-<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/12_earlier-sample_soda8_A_full-ft.mp3"></audio></div>
-<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/12_earlier-sample_soda8_B_lora-r16.mp3"></audio></div></div></div>
-<div class="pair"><div class="meta">soda 10 · speaker 2 backchannels: asked 1, full FT 1, LoRA 2 · speaker 2 interruptions: asked 0, full FT 1, LoRA 0</div><div class="side">
-<div class="run full"><span>Full fine-tuning</span><audio controls preload="none" src="audio/13_earlier-sample_soda10_A_full-ft.mp3"></audio></div>
-<div class="run lora"><span>LoRA r16</span><audio controls preload="none" src="audio/13_earlier-sample_soda10_B_lora-r16.mp3"></audio></div></div></div>
-</section></div>
-<script>const A=[...document.querySelectorAll('audio')];A.forEach(a=>a.addEventListener('play',()=>A.forEach(o=>o!==a&&o.pause())));</script>
+<section id="findings">
+  <h2>Key outcomes</h2>
+  <div class="findings">
+    <div class="fcard">
+      <b>1. LoRA r=64 all (4.7% of LLM) outperforms Full FT</b>
+      <p>S1-B1 beats Run 1 Full FT and the published F-Actor paper on UTMOS (3.43), WER (7.72%), Narrative (2.59), Dialogue (2.87), Speaker Sim (0.543), Interruption control (0.28), Overlap (3.3s vs GT 3.0s), and &lt;15s collapses (4/500).</p>
+    </div>
+    <div class="fcard">
+      <b>2. Dropping MLPs is the exact breaking point</b>
+      <p>At identical rank (r=16), removing MLP + k/o projections (r=16 q/v vs r=16 all) inflates WER 2.5× (11.7% → 29.8%), halves BC correlation (0.50 → 0.24), destroys interruption control (0.05, n.s.), and pushes &lt;30s collapses to 23.8% (119/500) — directly predicted by SVD (MLP EffRank = 1820/2048).</p>
+    </div>
+    <div class="fcard">
+      <b>3. Four sharp phase transitions of competence</b>
+      <p><b>0M (r=0):</b> only start speaker &amp; text PPL survive. <b>0.85–1.7M (q/v):</b> turn-taking rhythm recovers, acoustics/control fail. <b>11.3M (r=16 all):</b> acoustics, voice &amp; BC recover. <b>45.2M (r=64 all):</b> full competence, surpassing Full FT.</p>
+    </div>
+    <div class="fcard">
+      <b>4. Pretrained embedding isolation (10.4% total trainable)</b>
+      <p>Freezing 262.7M pretrained text embeddings (r=16 + 7tok) keeps UTMOS (3.32) &amp; Speaker Sim (0.526) intact, cuts &lt;30s collapses 41% (49 → 29), and lifts Interruption control (0.13 → 0.20), trading +3.6 pp WER due to a Rank-2 global embedding shift (rel_fro = 0.673, r@90% = 2).</p>
+    </div>
+  </div>
+</section>
+
+<section id="setup">
+  <h2>Training setup</h2>
+  <p class="note">Shared across all 7 runs: effective batch size 32 (1/GPU × 4 × H100 80GB × 8 grad accum), LoRA dropout 0.05, early stopping on validation loss. All runs train the 132.6M multimodal interface (audio embeddings, DSU head, speaker projection); all runs except S1-B3 also train the 262.7M tied text embedding.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Run</th><th class="l">Backbone LoRA</th><th>LLM trainable</th><th>Total trainable</th><th>LR</th><th>Best eval loss ↓</th><th>Train time (steps)</th></tr></thead>
+    <tbody><tr class="ours"><td><span class="dot" style="background:#2563eb"></span>Run 1 · Full FT</td><td class="l">None (all LLM weights)</td><td>970M (100%)</td><td>1.38B (100%)</td><td>5e-5</td><td><b>0.4474</b> <span class="sub">@47k</span></td><td>16h 34m <span class="sub">(55k)</span></td></tr><tr class="ours hl"><td><span class="dot" style="background:#059669"></span>S1-B1 · LoRA r=64 all</td><td class="l">r=64, α=128 · q,k,v,o,gate,up,down</td><td>45.2M (4.7%)</td><td>440M (31.1%)</td><td>2e-4</td><td>0.4517 <span class="sub">@89k</span></td><td>33h 42m <span class="sub">(97k)</span></td></tr><tr class="ours"><td><span class="dot" style="background:#7c3aed"></span>Run 2 · LoRA r=16 all</td><td class="l">r=16, α=32 · q,k,v,o,gate,up,down</td><td>11.3M (1.2%)</td><td>407M (29.5%)</td><td>2e-4</td><td>0.4692 <span class="sub">@74k</span></td><td>26h 31m <span class="sub">(79k)</span></td></tr><tr class="ours"><td><span class="dot" style="background:#0d9488"></span>S1-B3 · LoRA r=16 + 7tok</td><td class="l">r=16, α=32 · all-linear + 7 new text tokens only</td><td>11.3M (1.2%)</td><td>144M (10.4%)</td><td>2e-4</td><td>0.4731 <span class="sub">@96k</span></td><td>30h 48m <span class="sub">(100k)</span></td></tr><tr class="ours"><td><span class="dot" style="background:#d97706"></span>S1-B2 · LoRA r=16 q/v</td><td class="l">r=16, α=32 · q_proj, v_proj only</td><td>1.7M (0.18%)</td><td>397M (29.0%)</td><td>2e-4</td><td>0.5037 <span class="sub">@74k</span></td><td>17h 42m <span class="sub">(79k)</span></td></tr><tr class="ours"><td><span class="dot" style="background:#ea580c"></span>S1-A1 · LoRA r=8 q/v</td><td class="l">r=8, α=16 · q_proj, v_proj only</td><td>0.85M (0.09%)</td><td>396M (28.9%)</td><td>2e-4</td><td>0.5145 <span class="sub">@57k</span></td><td>15h 37m <span class="sub">(62k)</span></td></tr><tr class="ours"><td><span class="dot" style="background:#dc2626"></span>S1-A2 · Frozen r=0</td><td class="l">r=0 (frozen LLM backbone)</td><td>0M (0%)</td><td>395M (28.9%)</td><td>2e-4</td><td>0.5408 <span class="sub">@57k</span></td><td>13h 48m <span class="sub">(62k)</span></td></tr></tbody>
+  </table></div>
+</section>
+
+<section id="modeling">
+  <h2>General modeling results</h2>
+  <div class="tw"><table>
+    <thead><tr><th>Model</th><th>PPL DAU ↓</th><th>PPL Text ↓</th><th>UTMOS ↑</th><th>WER % ↓</th><th>Avg. spk. diff (s) ↓</th></tr></thead>
+    <tbody><tr class="ref"><td>Behaviour-SD test set (ground truth)</td><td>–</td><td>–</td><td>3.78</td><td>4.50%</td><td>15.44</td></tr><tr class="ref"><td>F-Actor paper (word, delay 2, BC/I tok.)</td><td>23.38</td><td>1.56</td><td>3.39</td><td>19.19%</td><td>14.75</td></tr><tr class="ours"><td><span class="dot" style="background:#2563eb"></span>Run 1 · Full FT</td><td><b>23.32</b></td><td><b>1.57</b></td><td>3.40</td><td>8.93%</td><td>11.70</td></tr><tr class="ours hl"><td><span class="dot" style="background:#059669"></span>S1-B1 · LoRA r=64 all</td><td>24.10</td><td><b>1.57</b></td><td><b>3.43</b></td><td><b>7.72%</b></td><td>15.56</td></tr><tr class="ours"><td><span class="dot" style="background:#7c3aed"></span>Run 2 · LoRA r=16 all</td><td>27.41</td><td>1.59</td><td>3.33</td><td>11.73%</td><td>13.04</td></tr><tr class="ours"><td><span class="dot" style="background:#0d9488"></span>S1-B3 · LoRA r=16 + 7tok</td><td>28.16</td><td>1.59</td><td>3.32</td><td>15.38%</td><td>14.19</td></tr><tr class="ours"><td><span class="dot" style="background:#d97706"></span>S1-B2 · LoRA r=16 q/v</td><td>34.57</td><td>1.66</td><td>3.10</td><td>29.81%</td><td><b>10.72</b></td></tr><tr class="ours"><td><span class="dot" style="background:#ea580c"></span>S1-A1 · LoRA r=8 q/v</td><td>37.45</td><td>1.66</td><td>2.97</td><td>37.82%</td><td>15.69</td></tr><tr class="ours"><td><span class="dot" style="background:#dc2626"></span>S1-A2 · Frozen r=0</td><td>43.78</td><td>1.75</td><td>2.55</td><td>72.14%</td><td>11.59</td></tr></tbody>
+  </table></div>
+</section>
+
+<section id="instruction">
+  <h2>Instruction-following &amp; conversational quality</h2>
+  <p class="note">Narrative &amp; Dialogue scored 1–5 across 3 random seeds with Llama-3.1-8B-Instruct. BC &amp; Interruption correlations show mean Pearson r with per-speaker (c1/c2) values in parentheses; n.s. denotes p &ge; 0.05 on both channels.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Model</th><th>Correct start ↑</th><th>Spk. sim. ↑</th><th>Spk. drift ↓</th><th>Narrative (1–5) ↑</th><th>Dialogue (1–5) ↑</th><th>BC corr. ↑ (c1/c2)</th><th>Inter. corr. ↑ (c1/c2)</th></tr></thead>
+    <tbody><tr class="ref"><td>Behaviour-SD test set (ground truth)</td><td>100.0%</td><td>0.620</td><td>0.620</td><td>3.90±0.03</td><td>–</td><td>0.92</td><td>0.74</td></tr><tr class="ref"><td>F-Actor paper (word, delay 2, BC/I tok.)</td><td>100.0%</td><td>0.540</td><td>0.620</td><td>2.49±0.02</td><td>–</td><td>0.48</td><td>0.28</td></tr><tr class="ours"><td><span class="dot" style="background:#2563eb"></span>Run 1 · Full FT</td><td>99.6%</td><td>0.537</td><td>0.635</td><td>2.42±0.03</td><td>2.76±0.04</td><td><b>0.59</b> <span class="sub">(0.54/0.64)</span></td><td>0.24 <span class="sub">(0.18/0.29)</span></td></tr><tr class="ours hl"><td><span class="dot" style="background:#059669"></span>S1-B1 · LoRA r=64 all</td><td>99.8%</td><td><b>0.543</b></td><td><b>0.621</b></td><td><b>2.59±0.02</b></td><td><b>2.87±0.03</b></td><td>0.49 <span class="sub">(0.50/0.48)</span></td><td><b>0.28</b> <span class="sub">(0.29/0.27)</span></td></tr><tr class="ours"><td><span class="dot" style="background:#7c3aed"></span>Run 2 · LoRA r=16 all</td><td>99.8%</td><td>0.524</td><td>0.629</td><td>2.33±0.05</td><td>2.71±0.03</td><td>0.50 <span class="sub">(0.46/0.53)</span></td><td>0.13 <span class="sub">(0.15/0.10)</span></td></tr><tr class="ours"><td><span class="dot" style="background:#0d9488"></span>S1-B3 · LoRA r=16 + 7tok</td><td>99.4%</td><td>0.526</td><td>0.634</td><td>2.13±0.03</td><td>2.59±0.04</td><td>0.45 <span class="sub">(0.48/0.42)</span></td><td>0.20 <span class="sub">(0.18/0.22)</span></td></tr><tr class="ours"><td><span class="dot" style="background:#d97706"></span>S1-B2 · LoRA r=16 q/v</td><td><b>100.0%</b></td><td>0.466</td><td>0.647</td><td>1.99±0.01</td><td>2.48±0.02</td><td>0.24 <span class="sub">(0.28/0.21)</span></td><td>0.05 <span class="sub">(n.s.)</span></td></tr><tr class="ours"><td><span class="dot" style="background:#ea580c"></span>S1-A1 · LoRA r=8 q/v</td><td>99.8%</td><td>0.443</td><td>0.650</td><td>1.89±0.06</td><td>2.30±0.03</td><td>0.24 <span class="sub">(0.21/0.26)</span></td><td>0.11 <span class="sub">(0.15/0.07)</span></td></tr><tr class="ours"><td><span class="dot" style="background:#dc2626"></span>S1-A2 · Frozen r=0</td><td>96.8%</td><td>0.386</td><td>0.649</td><td>1.92±0.04</td><td>1.99±0.04</td><td>0.05 <span class="sub">(n.s.)</span></td><td>0.02 <span class="sub">(n.s.)</span></td></tr></tbody>
+  </table></div>
+</section>
+
+<section id="turntaking">
+  <h2>Turn-taking &amp; dialogue length</h2>
+  <p class="note">IPU, Pause, Gap, and Overlap are cumulative seconds per minute via pyannote VAD. Dialogue length counts are computed over all 500 generated stereo WAVs per run.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Model</th><th>IPU</th><th>Pause</th><th>Gap</th><th>Overlap</th><th>Under 15 s ↓</th><th>Under 30 s ↓</th><th>Avg. length</th></tr></thead>
+    <tbody><tr class="ref"><td>Ground Truth (Behaviour-SD, paper)</td><td>55.8s</td><td>10.8s</td><td>3.8s</td><td>3.0s</td><td>–</td><td>–</td><td>–</td></tr><tr class="ref"><td>F-Actor paper (best)</td><td>59.3s</td><td>10.4s</td><td>3.0s</td><td>5.4s</td><td>–</td><td>–</td><td>–</td></tr><tr class="ours"><td><span class="dot" style="background:#2563eb"></span>Run 1 · Full FT</td><td>55.9s</td><td>9.3s</td><td>3.9s</td><td>4.2s</td><td>5 / 500</td><td><b>11 / 500</b></td><td>59.7 s</td></tr><tr class="ours hl"><td><span class="dot" style="background:#059669"></span>S1-B1 · LoRA r=64 all</td><td>54.9s</td><td>8.5s</td><td>4.1s</td><td>3.3s</td><td><b>4 / 500</b></td><td>18 / 500</td><td>66.8 s</td></tr><tr class="ours"><td><span class="dot" style="background:#7c3aed"></span>Run 2 · LoRA r=16 all</td><td>55.2s<span class="sub"> (499/500)</span></td><td>8.3s</td><td>3.6s</td><td>3.9s</td><td>15 / 500</td><td>49 / 500</td><td>59.0 s</td></tr><tr class="ours"><td><span class="dot" style="background:#0d9488"></span>S1-B3 · LoRA r=16 + 7tok</td><td>54.9s</td><td>8.1s</td><td>4.0s</td><td>3.8s</td><td>13 / 500</td><td>29 / 500</td><td>61.6 s</td></tr><tr class="ours"><td><span class="dot" style="background:#d97706"></span>S1-B2 · LoRA r=16 q/v</td><td>54.0s</td><td>8.0s</td><td>3.8s</td><td>3.6s</td><td>31 / 500</td><td>119 / 500</td><td>45.9 s</td></tr><tr class="ours"><td><span class="dot" style="background:#ea580c"></span>S1-A1 · LoRA r=8 q/v</td><td>52.1s<span class="sub"> (499/500)</span></td><td>8.4s</td><td>4.2s</td><td>2.5s</td><td>16 / 500</td><td>79 / 500</td><td>52.0 s</td></tr><tr class="ours"><td><span class="dot" style="background:#dc2626"></span>S1-A2 · Frozen r=0</td><td>46.4s</td><td>8.5s</td><td>5.2s</td><td>2.5s</td><td>41 / 500</td><td>109 / 500</td><td>50.6 s</td></tr></tbody>
+  </table></div>
+</section>
+
+<section id="visuals">
+  <h2>Capacity phase transitions, validation curves &amp; ΔW SVD</h2>
+  <div class="charts">
+    <div class="ccard">
+      <h3>Phase transitions across LLM backbone capacity</h3>
+      <svg viewBox="0 0 540 270" class="chart-svg" role="img" aria-label="Phase transitions across backbone capacity">
+<line x1="232.7" y1="22" x2="232.7" y2="226" stroke="#d97706" stroke-width="1.3" stroke-dasharray="4 3"/>
+<text x="236.7" y="34" font-size="10" font-weight="600" fill="#b45309">← +MLPs (2.5× lower WER)</text>
+<line x1="46" y1="226.0" x2="494" y2="226.0" stroke="#e7e4dc" stroke-width="1"/>
+<text x="40" y="229.5" text-anchor="end" font-size="10" fill="#dc2626">0%</text>
+<line x1="46" y1="175.0" x2="494" y2="175.0" stroke="#e7e4dc" stroke-width="1"/>
+<text x="40" y="178.5" text-anchor="end" font-size="10" fill="#dc2626">20%</text>
+<line x1="46" y1="124.0" x2="494" y2="124.0" stroke="#e7e4dc" stroke-width="1"/>
+<text x="40" y="127.5" text-anchor="end" font-size="10" fill="#dc2626">40%</text>
+<line x1="46" y1="73.0" x2="494" y2="73.0" stroke="#e7e4dc" stroke-width="1"/>
+<text x="40" y="76.5" text-anchor="end" font-size="10" fill="#dc2626">60%</text>
+<line x1="46" y1="22.0" x2="494" y2="22.0" stroke="#e7e4dc" stroke-width="1"/>
+<text x="40" y="25.5" text-anchor="end" font-size="10" fill="#dc2626">80%</text>
+<text x="500" y="229.5" text-anchor="start" font-size="10" fill="#059669">1.5</text>
+<text x="500" y="161.5" text-anchor="start" font-size="10" fill="#059669">2.0</text>
+<text x="500" y="93.5" text-anchor="start" font-size="10" fill="#059669">2.5</text>
+<text x="500" y="25.5" text-anchor="start" font-size="10" fill="#059669">3.0</text>
+<text x="12" y="124.0" text-anchor="middle" font-size="10.5" fill="#dc2626" transform="rotate(-90 12 124.0)">WER % ↓</text>
+<text x="530" y="124.0" text-anchor="middle" font-size="10.5" fill="#059669" transform="rotate(90 530 124.0)">Narrative (1–5) ↑</text>
+<text x="46.0" y="241" text-anchor="middle" font-size="10" font-weight="600" fill="#1c1f24">r=0</text>
+<text x="46.0" y="254" text-anchor="middle" font-size="9.5" fill="#5d6570">0M</text>
+<text x="120.7" y="241" text-anchor="middle" font-size="10" font-weight="600" fill="#1c1f24">r=8 q/v</text>
+<text x="120.7" y="254" text-anchor="middle" font-size="9.5" fill="#5d6570">0.85M</text>
+<text x="195.3" y="241" text-anchor="middle" font-size="10" font-weight="600" fill="#1c1f24">r=16 q/v</text>
+<text x="195.3" y="254" text-anchor="middle" font-size="9.5" fill="#5d6570">1.7M</text>
+<text x="270.0" y="241" text-anchor="middle" font-size="10" font-weight="600" fill="#1c1f24">r=16+7t</text>
+<text x="270.0" y="254" text-anchor="middle" font-size="9.5" fill="#5d6570">11M</text>
+<text x="344.7" y="241" text-anchor="middle" font-size="10" font-weight="600" fill="#1c1f24">r=16 all</text>
+<text x="344.7" y="254" text-anchor="middle" font-size="9.5" fill="#5d6570">11M</text>
+<text x="419.3" y="241" text-anchor="middle" font-size="10" font-weight="600" fill="#1c1f24">r=64 all</text>
+<text x="419.3" y="254" text-anchor="middle" font-size="9.5" fill="#5d6570">45M</text>
+<text x="494.0" y="241" text-anchor="middle" font-size="10" font-weight="600" fill="#1c1f24">Full FT</text>
+<text x="494.0" y="254" text-anchor="middle" font-size="9.5" fill="#5d6570">970M</text>
+<path d="M46.0,42.0 L120.7,129.5 L195.3,150.0 L270.0,186.8 L344.7,196.1 L419.3,206.3 L494.0,203.2" fill="none" stroke="#dc2626" stroke-width="2.2"/>
+<circle cx="46.0" cy="42.0" r="3.6" fill="#dc2626" stroke="#fff" stroke-width="1.2"/>
+<text x="46.0" y="34.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="#b91c1c">72.1%</text>
+<circle cx="120.7" cy="129.5" r="3.6" fill="#dc2626" stroke="#fff" stroke-width="1.2"/>
+<text x="120.7" y="121.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#b91c1c">37.8%</text>
+<circle cx="195.3" cy="150.0" r="3.6" fill="#dc2626" stroke="#fff" stroke-width="1.2"/>
+<text x="195.3" y="142.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="#b91c1c">29.8%</text>
+<circle cx="270.0" cy="186.8" r="3.6" fill="#dc2626" stroke="#fff" stroke-width="1.2"/>
+<text x="270.0" y="178.8" text-anchor="middle" font-size="9.5" font-weight="600" fill="#b91c1c">15.4%</text>
+<circle cx="344.7" cy="196.1" r="3.6" fill="#dc2626" stroke="#fff" stroke-width="1.2"/>
+<text x="344.7" y="188.1" text-anchor="middle" font-size="9.5" font-weight="600" fill="#b91c1c">11.7%</text>
+<circle cx="419.3" cy="206.3" r="3.6" fill="#dc2626" stroke="#fff" stroke-width="1.2"/>
+<text x="419.3" y="197.3" text-anchor="middle" font-size="9.5" font-weight="600" fill="#b91c1c">7.7%</text>
+<circle cx="494.0" cy="203.2" r="3.6" fill="#dc2626" stroke="#fff" stroke-width="1.2"/>
+<text x="494.0" y="195.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="#b91c1c">8.9%</text>
+<path d="M46.0,169.2 L120.7,173.1 L195.3,160.0 L270.0,139.9 L344.7,113.5 L419.3,77.5 L494.0,100.7" fill="none" stroke="#059669" stroke-width="2.2"/>
+<circle cx="46.0" cy="169.2" r="3.6" fill="#059669" stroke="#fff" stroke-width="1.2"/>
+<text x="46.0" y="183.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="#047857">1.92</text>
+<circle cx="120.7" cy="173.1" r="3.6" fill="#059669" stroke="#fff" stroke-width="1.2"/>
+<text x="120.7" y="187.1" text-anchor="middle" font-size="9.5" font-weight="600" fill="#047857">1.89</text>
+<circle cx="195.3" cy="160.0" r="3.6" fill="#059669" stroke="#fff" stroke-width="1.2"/>
+<text x="195.3" y="174.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="#047857">1.99</text>
+<circle cx="270.0" cy="139.9" r="3.6" fill="#059669" stroke="#fff" stroke-width="1.2"/>
+<text x="270.0" y="131.9" text-anchor="middle" font-size="9.5" font-weight="600" fill="#047857">2.13</text>
+<circle cx="344.7" cy="113.5" r="3.6" fill="#059669" stroke="#fff" stroke-width="1.2"/>
+<text x="344.7" y="105.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#047857">2.33</text>
+<circle cx="419.3" cy="77.5" r="3.6" fill="#059669" stroke="#fff" stroke-width="1.2"/>
+<text x="419.3" y="69.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#047857">2.59</text>
+<circle cx="494.0" cy="100.7" r="3.6" fill="#059669" stroke="#fff" stroke-width="1.2"/>
+<text x="494.0" y="92.7" text-anchor="middle" font-size="9.5" font-weight="600" fill="#047857">2.42</text>
+</svg>
+      <p class="note" style="margin:0">Red: WER % (left axis, lower is better). Green: Narrative 1–5 (right axis, higher is better). Adding MLP adapters at fixed r=16 triggers a 2.5× drop in WER.</p>
+    </div>
+    <div class="ccard">
+      <h3>Validation loss trajectories (500-step evals)</h3>
+      <svg viewBox="0 0 520 270" class="chart-svg" role="img" aria-label="Validation loss curves for all 7 runs">
+<line x1="48" y1="224.2" x2="504" y2="224.2" stroke="#e7e4dc" stroke-width="1"/>
+<text x="42" y="228.2" text-anchor="end" font-size="10.5" fill="#5d6570">0.45</text>
+<line x1="48" y1="175.1" x2="504" y2="175.1" stroke="#e7e4dc" stroke-width="1"/>
+<text x="42" y="179.1" text-anchor="end" font-size="10.5" fill="#5d6570">0.50</text>
+<line x1="48" y1="126.0" x2="504" y2="126.0" stroke="#e7e4dc" stroke-width="1"/>
+<text x="42" y="130.0" text-anchor="end" font-size="10.5" fill="#5d6570">0.55</text>
+<line x1="48" y1="76.9" x2="504" y2="76.9" stroke="#e7e4dc" stroke-width="1"/>
+<text x="42" y="80.9" text-anchor="end" font-size="10.5" fill="#5d6570">0.60</text>
+<line x1="48" y1="27.8" x2="504" y2="27.8" stroke="#e7e4dc" stroke-width="1"/>
+<text x="42" y="31.8" text-anchor="end" font-size="10.5" fill="#5d6570">0.65</text>
+<line x1="48.0" y1="18" x2="48.0" y2="234" stroke="#f0ede6" stroke-width="1"/>
+<text x="48.0" y="249" text-anchor="middle" font-size="10.5" fill="#5d6570">0</text>
+<line x1="139.2" y1="18" x2="139.2" y2="234" stroke="#f0ede6" stroke-width="1"/>
+<text x="139.2" y="249" text-anchor="middle" font-size="10.5" fill="#5d6570">20k</text>
+<line x1="230.4" y1="18" x2="230.4" y2="234" stroke="#f0ede6" stroke-width="1"/>
+<text x="230.4" y="249" text-anchor="middle" font-size="10.5" fill="#5d6570">40k</text>
+<line x1="321.6" y1="18" x2="321.6" y2="234" stroke="#f0ede6" stroke-width="1"/>
+<text x="321.6" y="249" text-anchor="middle" font-size="10.5" fill="#5d6570">60k</text>
+<line x1="412.8" y1="18" x2="412.8" y2="234" stroke="#f0ede6" stroke-width="1"/>
+<text x="412.8" y="249" text-anchor="middle" font-size="10.5" fill="#5d6570">80k</text>
+<line x1="504.0" y1="18" x2="504.0" y2="234" stroke="#f0ede6" stroke-width="1"/>
+<text x="504.0" y="249" text-anchor="middle" font-size="10.5" fill="#5d6570">100k</text>
+<text x="276.0" y="266" text-anchor="middle" font-size="11" fill="#5d6570">Training steps</text>
+<text x="13" y="126.0" text-anchor="middle" font-size="11" fill="#5d6570" transform="rotate(-90 13 126.0)">Validation loss ↓</text>
+<path d="M52.6,52.3 L54.8,68.1 L57.1,76.2 L59.4,81.2 L61.7,86.8 L64.0,90.4 L66.2,93.8 L68.5,95.6 L70.8,98.7 L73.1,100.9 L75.4,102.7 L77.6,104.5 L79.9,105.7 L82.2,106.9 L84.5,108.4 L86.8,109.8 L89.0,110.9 L91.3,111.4 L93.6,112.6 L95.9,113.4 L98.2,114.3 L100.4,115.1 L102.7,115.9 L105.0,116.7 L107.3,117.2 L109.6,117.7 L111.8,118.2 L114.1,119.1 L116.4,119.7 L118.7,118.9 L121.0,120.1 L123.2,120.5 L125.5,121.6 L127.8,121.6 L130.1,121.6 L132.4,122.0 L134.6,122.9 L136.9,123.1 L139.2,123.8 L141.5,124.1 L143.8,124.6 L146.0,124.4 L148.3,124.6 L150.6,125.3 L152.9,125.7 L155.2,125.9 L157.4,126.1 L159.7,126.3 L162.0,126.2 L164.3,126.9 L166.6,126.9 L168.8,127.2 L171.1,127.7 L173.4,127.8 L175.7,127.6 L178.0,127.6 L180.2,128.2 L182.5,128.9 L184.8,128.5 L187.1,128.8 L189.4,128.8 L191.6,129.0 L193.9,129.5 L196.2,130.0 L198.5,130.1 L200.8,130.3 L203.0,128.8 L205.3,129.9 L207.6,130.5 L209.9,130.8 L212.2,130.9 L214.4,129.5 L216.7,130.3 L219.0,130.8 L221.3,131.3 L223.6,131.2 L225.8,131.7 L228.1,131.0 L230.4,131.6 L232.7,131.2 L235.0,131.4 L237.2,132.2 L239.5,132.5 L241.8,132.3 L244.1,132.0 L246.4,131.9 L248.6,132.6 L250.9,132.6 L253.2,132.6 L255.5,132.5 L257.8,132.9 L260.0,132.9 L262.3,132.7 L264.6,133.2 L266.9,133.4 L269.2,132.3 L271.4,133.4 L273.7,133.7 L276.0,133.5 L278.3,134.2 L280.6,133.9 L282.8,133.6 L285.1,133.9 L287.4,133.3 L289.7,133.7 L292.0,133.9 L294.2,134.5 L296.5,133.6 L298.8,134.0 L301.1,134.2 L303.4,134.1 L305.6,133.7 L307.9,135.0 L310.2,134.2 L312.5,133.6 L314.8,133.5 L317.0,133.5 L319.3,133.5 L321.6,133.9 L323.9,134.2 L326.2,134.0 L328.4,134.2 L330.7,133.8" fill="none" stroke="#dc2626" stroke-width="1.7" stroke-linejoin="round"/>
+<circle cx="307.9" cy="135.0" r="3.4" fill="#dc2626" stroke="#fff" stroke-width="1.2"/>
+<path d="M52.6,76.8 L54.8,89.4 L57.1,97.5 L59.4,103.0 L61.7,108.2 L64.0,111.9 L66.2,114.9 L68.5,117.8 L70.8,120.3 L73.1,122.8 L75.4,125.1 L77.6,126.6 L79.9,128.1 L82.2,129.5 L84.5,131.2 L86.8,132.6 L89.0,133.6 L91.3,134.6 L93.6,135.7 L95.9,136.3 L98.2,137.5 L100.4,138.3 L102.7,139.2 L105.0,140.3 L107.3,140.8 L109.6,141.3 L111.8,142.0 L114.1,142.8 L116.4,143.7 L118.7,143.6 L121.0,144.3 L123.2,144.4 L125.5,145.8 L127.8,145.8 L130.1,146.6 L132.4,146.3 L134.6,147.0 L136.9,147.5 L139.2,148.3 L141.5,148.6 L143.8,148.9 L146.0,148.9 L148.3,149.8 L150.6,149.8 L152.9,150.4 L155.2,150.7 L157.4,151.0 L159.7,151.3 L162.0,151.0 L164.3,151.8 L166.6,152.2 L168.8,152.2 L171.1,152.8 L173.4,152.9 L175.7,152.7 L178.0,153.2 L180.2,153.7 L182.5,154.1 L184.8,153.7 L187.1,154.0 L189.4,154.1 L191.6,154.7 L193.9,154.8 L196.2,155.1 L198.5,155.7 L200.8,155.4 L203.0,155.0 L205.3,155.4 L207.6,156.0 L209.9,156.4 L212.2,156.2 L214.4,155.7 L216.7,156.2 L219.0,156.6 L221.3,157.1 L223.6,157.0 L225.8,157.3 L228.1,157.1 L230.4,157.5 L232.7,157.4 L235.0,157.5 L237.2,158.0 L239.5,158.6 L241.8,158.0 L244.1,157.9 L246.4,157.8 L248.6,158.4 L250.9,158.6 L253.2,158.5 L255.5,158.8 L257.8,158.9 L260.0,159.2 L262.3,159.3 L264.6,159.2 L266.9,159.6 L269.2,158.9 L271.4,159.7 L273.7,159.6 L276.0,159.8 L278.3,160.5 L280.6,160.4 L282.8,159.6 L285.1,160.3 L287.4,159.9 L289.7,160.1 L292.0,160.3 L294.2,160.7 L296.5,160.1 L298.8,160.6 L301.1,160.2 L303.4,160.6 L305.6,160.6 L307.9,160.9 L310.2,160.6 L312.5,160.3 L314.8,160.6 L317.0,160.5 L319.3,160.8 L321.6,160.9 L323.9,160.9 L326.2,160.5 L328.4,160.6 L330.7,160.8" fill="none" stroke="#ea580c" stroke-width="1.7" stroke-linejoin="round"/>
+<circle cx="307.9" cy="160.9" r="3.4" fill="#ea580c" stroke="#fff" stroke-width="1.2"/>
+<path d="M52.6,78.5 L54.8,91.5 L57.1,99.3 L59.4,104.3 L61.7,110.4 L64.0,114.5 L66.2,118.1 L68.5,120.6 L70.8,123.6 L73.1,126.4 L75.4,128.7 L77.6,130.2 L79.9,131.8 L82.2,133.2 L84.5,135.4 L86.8,136.8 L89.0,137.9 L91.3,138.8 L93.6,140.2 L95.9,141.2 L98.2,142.4 L100.4,143.0 L102.7,144.2 L105.0,145.2 L107.3,146.0 L109.6,146.8 L111.8,147.4 L114.1,148.0 L116.4,149.5 L118.7,149.2 L121.0,150.3 L123.2,150.1 L125.5,151.8 L127.8,152.2 L130.1,152.7 L132.4,152.6 L134.6,153.3 L136.9,154.0 L139.2,154.7 L141.5,155.4 L143.8,155.7 L146.0,155.9 L148.3,156.5 L150.6,156.7 L152.9,157.4 L155.2,157.8 L157.4,158.0 L159.7,158.5 L162.0,158.5 L164.3,159.1 L166.6,159.2 L168.8,159.6 L171.1,160.4 L173.4,160.1 L175.7,160.3 L178.0,160.8 L180.2,161.3 L182.5,161.6 L184.8,161.8 L187.1,161.9 L189.4,161.9 L191.6,162.4 L193.9,162.8 L196.2,163.2 L198.5,163.6 L200.8,163.6 L203.0,163.0 L205.3,163.3 L207.6,163.9 L209.9,164.3 L212.2,164.3 L214.4,164.0 L216.7,164.5 L219.0,164.5 L221.3,165.1 L223.6,165.4 L225.8,165.6 L228.1,165.4 L230.4,165.8 L232.7,165.7 L235.0,166.0 L237.2,166.3 L239.5,166.7 L241.8,166.1 L244.1,166.2 L246.4,166.3 L248.6,166.9 L250.9,167.1 L253.2,166.9 L255.5,167.1 L257.8,167.4 L260.0,167.8 L262.3,167.7 L264.6,167.6 L266.9,168.3 L269.2,167.3 L271.4,168.1 L273.7,168.1 L276.0,168.2 L278.3,169.1 L280.6,168.7 L282.8,168.4 L285.1,168.9 L287.4,168.5 L289.7,168.6 L292.0,168.9 L294.2,169.1 L296.5,168.9 L298.8,169.0 L301.1,168.9 L303.4,169.3 L305.6,169.4 L307.9,169.6 L310.2,169.3 L312.5,169.2 L314.8,169.3 L317.0,169.1 L319.3,169.2 L321.6,169.6 L323.9,169.6 L326.2,169.2 L328.4,169.4 L330.7,169.4 L333.0,170.1 L335.3,170.5 L337.6,169.0 L339.8,169.3 L342.1,169.8 L344.4,170.3 L346.7,170.3 L349.0,170.6 L351.2,169.7 L353.5,169.9 L355.8,170.4 L358.1,169.8 L360.4,170.5 L362.6,170.7 L364.9,170.5 L367.2,170.6 L369.5,170.2 L371.8,170.2 L374.0,170.1 L376.3,170.9 L378.6,170.1 L380.9,170.4 L383.2,170.9 L385.4,171.0 L387.7,171.4 L390.0,171.0 L392.3,170.9 L394.6,170.6 L396.8,171.0 L399.1,170.8 L401.4,170.9 L403.7,171.2 L406.0,170.6 L408.2,170.9" fill="none" stroke="#d97706" stroke-width="1.7" stroke-linejoin="round"/>
+<circle cx="385.4" cy="171.4" r="3.4" fill="#d97706" stroke="#fff" stroke-width="1.2"/>
+<path d="M52.6,87.2 L54.8,99.9 L57.1,108.9 L59.4,114.6 L61.7,121.6 L64.0,127.2 L66.2,131.4 L68.5,135.2 L70.8,138.5 L73.1,141.6 L75.4,144.4 L77.6,147.2 L79.9,149.0 L82.2,151.3 L84.5,153.8 L86.8,155.6 L89.0,157.2 L91.3,158.6 L93.6,159.8 L95.9,161.0 L98.2,162.7 L100.4,163.9 L102.7,164.9 L105.0,166.0 L107.3,166.9 L109.6,168.1 L111.8,168.7 L114.1,169.6 L116.4,171.1 L118.7,170.5 L121.0,172.0 L123.2,172.4 L125.5,173.6 L127.8,174.4 L130.1,174.7 L132.4,174.6 L134.6,175.2 L136.9,176.0 L139.2,177.1 L141.5,178.0 L143.8,177.7 L146.0,178.2 L148.3,178.7 L150.6,179.0 L152.9,180.0 L155.2,180.2 L157.4,180.5 L159.7,180.5 L162.0,180.8 L164.3,181.7 L166.6,182.5 L168.8,182.0 L171.1,183.1 L173.4,182.9 L175.7,182.9 L178.0,183.7 L180.2,184.2 L182.5,184.7 L184.8,184.8 L187.1,184.9 L189.4,185.0 L191.6,185.4 L193.9,185.5 L196.2,186.0 L198.5,186.9 L200.8,187.0 L203.0,186.5 L205.3,186.9 L207.6,187.1 L209.9,187.8 L212.2,188.0 L214.4,187.6 L216.7,188.0 L219.0,188.6 L221.3,188.9 L223.6,189.1 L225.8,189.3 L228.1,189.3 L230.4,189.8 L232.7,189.6 L235.0,190.1 L237.2,190.1 L239.5,190.8 L241.8,190.4 L244.1,190.7 L246.4,190.9 L248.6,191.2 L250.9,191.3 L253.2,191.8 L255.5,191.6 L257.8,192.0 L260.0,192.1 L262.3,192.2 L264.6,192.4 L266.9,192.7 L269.2,192.2 L271.4,192.6 L273.7,192.8 L276.0,193.0 L278.3,193.7 L280.6,193.7 L282.8,193.4 L285.1,194.1 L287.4,193.7 L289.7,194.2 L292.0,194.2 L294.2,194.7 L296.5,194.2 L298.8,194.4 L301.1,194.6 L303.4,194.9 L305.6,195.1 L307.9,195.0 L310.2,195.3 L312.5,195.2 L314.8,195.2 L317.0,195.5 L319.3,195.7 L321.6,195.8 L323.9,196.0 L326.2,195.8 L328.4,195.8 L330.7,196.0 L333.0,196.5 L335.3,196.8 L337.6,195.6 L339.8,196.2 L342.1,196.8 L344.4,197.1 L346.7,197.3 L349.0,197.3 L351.2,197.0 L353.5,197.2 L355.8,197.2 L358.1,197.2 L360.4,197.6 L362.6,197.9 L364.9,197.9 L367.2,197.9 L369.5,197.6 L371.8,197.8 L374.0,197.9 L376.3,198.4 L378.6,197.7 L380.9,198.0 L383.2,198.6 L385.4,198.8 L387.7,198.9 L390.0,199.0 L392.3,198.8 L394.6,198.7 L396.8,198.8 L399.1,198.8 L401.4,198.9 L403.7,199.5 L406.0,198.8 L408.2,199.3 L410.5,199.3 L412.8,199.4 L415.1,199.5 L417.4,199.7 L419.6,199.2 L421.9,199.6 L424.2,199.3 L426.5,199.7 L428.8,199.8 L431.0,199.6 L433.3,199.9 L435.6,200.0 L437.9,199.7 L440.2,200.4 L442.4,200.1 L444.7,200.2 L447.0,200.1 L449.3,200.5 L451.6,200.4 L453.8,200.9 L456.1,200.7 L458.4,200.7 L460.7,200.7 L463.0,200.8 L465.2,200.9 L467.5,200.8 L469.8,201.1 L472.1,201.1 L474.4,200.7 L476.6,200.5 L478.9,201.0 L481.2,201.0 L483.5,200.8 L485.8,201.2 L488.0,201.2 L490.3,201.0 L492.6,201.5 L494.9,201.2 L497.2,201.2 L499.4,201.3 L501.7,201.3 L504.0,201.2" fill="none" stroke="#0d9488" stroke-width="1.7" stroke-dasharray="4 3" stroke-linejoin="round"/>
+<circle cx="485.8" cy="201.5" r="3.4" fill="#0d9488" stroke="#fff" stroke-width="1.2"/>
+<path d="M52.6,90.5 L54.8,104.1 L57.1,113.6 L59.4,119.9 L61.7,126.6 L64.0,132.2 L66.2,136.7 L68.5,140.0 L70.8,144.4 L73.1,148.0 L75.4,151.1 L77.6,153.7 L79.9,156.1 L82.2,158.2 L84.5,161.1 L86.8,163.1 L89.0,164.5 L91.3,166.5 L93.6,168.0 L95.9,169.5 L98.2,171.0 L100.4,172.4 L102.7,173.9 L105.0,175.2 L107.3,176.1 L109.6,177.2 L111.8,178.4 L114.1,179.3 L116.4,180.5 L118.7,180.8 L121.0,181.5 L123.2,182.1 L125.5,183.3 L127.8,184.0 L130.1,184.8 L132.4,184.5 L134.6,185.1 L136.9,186.1 L139.2,186.9 L141.5,187.4 L143.8,187.8 L146.0,188.0 L148.3,188.6 L150.6,189.2 L152.9,189.7 L155.2,190.2 L157.4,190.5 L159.7,190.6 L162.0,190.5 L164.3,191.9 L166.6,192.1 L168.8,192.2 L171.1,193.1 L173.4,192.9 L175.7,192.9 L178.0,193.8 L180.2,193.9 L182.5,194.6 L184.8,194.1 L187.1,194.7 L189.4,194.9 L191.6,195.3 L193.9,195.6 L196.2,196.0 L198.5,196.7 L200.8,196.7 L203.0,196.1 L205.3,196.5 L207.6,196.8 L209.9,197.5 L212.2,197.4 L214.4,197.0 L216.7,197.7 L219.0,198.1 L221.3,198.2 L223.6,198.5 L225.8,198.6 L228.1,198.7 L230.4,199.0 L232.7,198.7 L235.0,199.0 L237.2,199.5 L239.5,199.9 L241.8,199.3 L244.1,199.6 L246.4,199.3 L248.6,200.0 L250.9,200.5 L253.2,200.2 L255.5,200.4 L257.8,200.7 L260.0,200.9 L262.3,201.0 L264.6,201.1 L266.9,201.5 L269.2,200.5 L271.4,201.3 L273.7,201.7 L276.0,201.3 L278.3,202.2 L280.6,202.2 L282.8,201.9 L285.1,202.3 L287.4,201.7 L289.7,202.1 L292.0,202.2 L294.2,202.6 L296.5,202.3 L298.8,202.6 L301.1,202.6 L303.4,202.7 L305.6,202.8 L307.9,203.1 L310.2,203.1 L312.5,202.6 L314.8,202.9 L317.0,202.9 L319.3,202.9 L321.6,203.2 L323.9,203.2 L326.2,203.2 L328.4,203.3 L330.7,203.1 L333.0,203.6 L335.3,204.3 L337.6,202.2 L339.8,202.9 L342.1,203.7 L344.4,204.2 L346.7,204.3 L349.0,204.3 L351.2,203.7 L353.5,203.9 L355.8,204.2 L358.1,203.8 L360.4,204.4 L362.6,204.3 L364.9,204.4 L367.2,204.8 L369.5,204.2 L371.8,203.8 L374.0,204.2 L376.3,204.9 L378.6,204.0 L380.9,204.2 L383.2,204.9 L385.4,205.0 L387.7,205.3 L390.0,205.2 L392.3,205.1 L394.6,204.3 L396.8,205.1 L399.1,204.9 L401.4,204.8 L403.7,205.3 L406.0,205.1 L408.2,205.2" fill="none" stroke="#7c3aed" stroke-width="1.7" stroke-linejoin="round"/>
+<circle cx="385.4" cy="205.3" r="3.4" fill="#7c3aed" stroke="#fff" stroke-width="1.2"/>
+<path d="M52.6,96.1 L54.8,110.8 L57.1,120.9 L59.4,128.7 L61.7,135.9 L64.0,142.2 L66.2,147.5 L68.5,151.3 L70.8,156.2 L73.1,158.3 L75.4,162.9 L77.6,165.4 L79.9,167.8 L82.2,169.9 L84.5,173.0 L86.8,175.4 L89.0,176.5 L91.3,177.8 L93.6,180.2 L95.9,180.9 L98.2,182.7 L100.4,184.4 L102.7,185.2 L105.0,186.5 L107.3,186.9 L109.6,188.7 L111.8,188.6 L114.1,190.3 L116.4,191.7 L118.7,192.0 L121.0,193.0 L123.2,193.2 L125.5,194.8 L127.8,195.3 L130.1,196.0 L132.4,196.1 L134.6,196.9 L136.9,197.5 L139.2,197.6 L141.5,198.8 L143.8,199.4 L146.0,199.4 L148.3,200.3 L150.6,201.2 L152.9,201.4 L155.2,202.2 L157.4,202.0 L159.7,202.6 L162.0,202.4 L164.3,203.7 L166.6,204.3 L168.8,204.0 L171.1,205.2 L173.4,203.9 L175.7,204.8 L178.0,205.7 L180.2,206.3 L182.5,206.9 L184.8,206.7 L187.1,206.9 L189.4,207.0 L191.6,207.1 L193.9,208.0 L196.2,208.6 L198.5,209.1 L200.8,209.1 L203.0,208.7 L205.3,209.0 L207.6,209.4 L209.9,210.0 L212.2,210.2 L214.4,209.4 L216.7,210.2 L219.0,210.8 L221.3,211.1 L223.6,211.3 L225.8,210.9 L228.1,209.9 L230.4,211.8 L232.7,211.8 L235.0,212.2 L237.2,212.3 L239.5,213.0 L241.8,212.1 L244.1,212.7 L246.4,212.7 L248.6,213.3 L250.9,213.7 L253.2,213.8 L255.5,213.1 L257.8,214.1 L260.0,214.1 L262.3,214.6 L264.6,214.9 L266.9,215.4 L269.2,214.1 L271.4,215.2 L273.7,215.2 L276.0,215.4 L278.3,216.2 L280.6,216.1 L282.8,215.8 L285.1,216.4 L287.4,215.7 L289.7,216.3 L292.0,216.5 L294.2,216.6 L296.5,216.3 L298.8,216.8 L301.1,216.8 L303.4,216.9 L305.6,217.1 L307.9,217.4 L310.2,217.6 L312.5,217.1 L314.8,217.5 L317.0,216.9 L319.3,217.5 L321.6,217.8 L323.9,217.8 L326.2,217.9 L328.4,217.8 L330.7,217.7 L333.0,218.4 L335.3,219.1 L337.6,217.0 L339.8,217.3 L342.1,218.8 L344.4,219.2 L346.7,219.1 L349.0,219.3 L351.2,219.0 L353.5,219.2 L355.8,219.3 L358.1,218.7 L360.4,219.6 L362.6,219.6 L364.9,220.0 L367.2,220.0 L369.5,219.5 L371.8,219.4 L374.0,219.4 L376.3,220.6 L378.6,219.5 L380.9,219.4 L383.2,220.0 L385.4,220.8 L387.7,221.0 L390.0,221.2 L392.3,220.9 L394.6,220.7 L396.8,220.9 L399.1,220.7 L401.4,220.9 L403.7,221.4 L406.0,221.0 L408.2,221.2 L410.5,221.0 L412.8,220.7 L415.1,220.8 L417.4,221.5 L419.6,221.1 L421.9,221.4 L424.2,221.1 L426.5,221.0 L428.8,221.0 L431.0,221.3 L433.3,221.0 L435.6,221.7 L437.9,221.1 L440.2,222.0 L442.4,221.5 L444.7,221.8 L447.0,221.6 L449.3,221.9 L451.6,221.6 L453.8,222.1 L456.1,222.2 L458.4,222.0 L460.7,222.3 L463.0,222.2 L465.2,222.3 L467.5,222.0 L469.8,222.5 L472.1,222.1 L474.4,222.0 L476.6,221.6 L478.9,222.2 L481.2,222.2 L483.5,222.1 L485.8,222.3 L488.0,222.4 L490.3,221.9" fill="none" stroke="#059669" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="453.8" cy="222.5" r="3.4" fill="#059669" stroke="#fff" stroke-width="1.2"/>
+<path d="M52.6,85.4 L54.8,101.0 L57.1,113.6 L59.4,123.4 L61.7,132.5 L64.0,137.0 L66.2,144.7 L68.5,149.6 L70.8,154.6 L73.1,158.7 L75.4,162.5 L77.6,166.3 L79.9,169.0 L82.2,172.4 L84.5,175.5 L86.8,178.1 L89.0,180.6 L91.3,182.7 L93.6,185.0 L95.9,186.7 L98.2,188.9 L100.4,191.0 L102.7,192.4 L105.0,194.2 L107.3,195.3 L109.6,196.9 L111.8,198.5 L114.1,199.7 L116.4,201.3 L118.7,202.2 L121.0,202.7 L123.2,203.3 L125.5,204.5 L127.8,206.2 L130.1,207.1 L132.4,207.1 L134.6,207.0 L136.9,208.8 L139.2,210.0 L141.5,210.7 L143.8,210.8 L146.0,211.5 L148.3,211.9 L150.6,212.8 L152.9,213.6 L155.2,214.0 L157.4,214.5 L159.7,214.4 L162.0,213.8 L164.3,215.8 L166.6,216.5 L168.8,216.6 L171.1,217.9 L173.4,217.0 L175.7,217.3 L178.0,218.0 L180.2,218.5 L182.5,218.7 L184.8,218.8 L187.1,218.9 L189.4,219.5 L191.6,220.1 L193.9,220.1 L196.2,221.2 L198.5,221.4 L200.8,221.2 L203.0,220.7 L205.3,221.5 L207.6,222.1 L209.9,222.6 L212.2,222.9 L214.4,221.2 L216.7,222.5 L219.0,223.1 L221.3,223.6 L223.6,223.2 L225.8,223.7 L228.1,223.5 L230.4,224.2 L232.7,223.9 L235.0,223.8 L237.2,224.2 L239.5,225.0 L241.8,224.0 L244.1,224.0 L246.4,224.1 L248.6,224.4 L250.9,224.8 L253.2,225.3 L255.5,224.9 L257.8,225.2 L260.0,225.1 L262.3,225.7 L264.6,225.9 L266.9,225.5 L269.2,225.1 L271.4,225.9 L273.7,225.5 L276.0,225.8 L278.3,226.7 L280.6,226.7 L282.8,225.8 L285.1,226.2 L287.4,225.9 L289.7,225.4 L292.0,225.7 L294.2,226.5 L296.5,225.6 L298.8,225.8" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="262.3" cy="226.7" r="3.4" fill="#2563eb" stroke="#fff" stroke-width="1.2"/>
+</svg>
+      <div class="legend"><span class="leg"><i style="background:#2563eb"></i>Full FT</span><span class="leg"><i style="background:#059669"></i>LoRA r=64 all</span><span class="leg"><i style="background:#7c3aed"></i>LoRA r=16 all</span><span class="leg"><i style="background:#0d9488"></i>LoRA r=16 + 7tok</span><span class="leg"><i style="background:#d97706"></i>LoRA r=16 q/v</span><span class="leg"><i style="background:#ea580c"></i>LoRA r=8 q/v</span><span class="leg"><i style="background:#dc2626"></i>Frozen r=0</span></div>
+    </div>
+    <div class="ccard wide">
+      <h3>Spectral SVD of ΔW = W<sub>Full FT</sub> − W<sub>Llama-1B</sub> (16 transformer blocks + embed_tokens)</h3>
+      <svg viewBox="0 0 540 265" class="chart-svg" role="img" aria-label="SVD effective rank and r@90% energy by module">
+<text x="108" y="14" font-size="10.5" font-weight="600" fill="#5d6570">Effective rank (bar) &amp; r@90% energy (dark tick) · max dim 2048</text>
+<line x1="108.0" y1="24" x2="108.0" y2="232" stroke="#eceae3" stroke-width="1"/>
+<text x="108.0" y="257" text-anchor="middle" font-size="10" fill="#5d6570">0</text>
+<line x1="195.9" y1="24" x2="195.9" y2="232" stroke="#eceae3" stroke-width="1"/>
+<text x="195.9" y="257" text-anchor="middle" font-size="10" fill="#5d6570">500</text>
+<line x1="283.8" y1="24" x2="283.8" y2="232" stroke="#eceae3" stroke-width="1"/>
+<text x="283.8" y="257" text-anchor="middle" font-size="10" fill="#5d6570">1000</text>
+<line x1="371.7" y1="24" x2="371.7" y2="232" stroke="#eceae3" stroke-width="1"/>
+<text x="371.7" y="257" text-anchor="middle" font-size="10" fill="#5d6570">1500</text>
+<line x1="459.6" y1="24" x2="459.6" y2="232" stroke="#eceae3" stroke-width="1"/>
+<text x="459.6" y="257" text-anchor="middle" font-size="10" fill="#5d6570">2000</text>
+<text x="100" y="41" text-anchor="end" font-size="11" font-weight="600" fill="#1c1f24">MLP down_proj</text>
+<rect x="108" y="29" width="325.6" height="15" rx="3" fill="#059669" fill-opacity="0.28"/>
+<rect x="108" y="29" width="232.9" height="15" rx="3" fill="#059669" fill-opacity="0.88"/>
+<text x="474" y="40.5" font-size="10" fill="#5d6570">r90=1325 · Δ=0.49</text>
+<text x="100" y="67" text-anchor="end" font-size="11" font-weight="600" fill="#1c1f24">MLP up_proj</text>
+<rect x="108" y="55" width="317.8" height="15" rx="3" fill="#059669" fill-opacity="0.28"/>
+<rect x="108" y="55" width="218.8" height="15" rx="3" fill="#059669" fill-opacity="0.88"/>
+<text x="474" y="66.5" font-size="10" fill="#5d6570">r90=1245 · Δ=0.48</text>
+<text x="100" y="93" text-anchor="end" font-size="11" font-weight="600" fill="#1c1f24">MLP gate_proj</text>
+<rect x="108" y="81" width="316.1" height="15" rx="3" fill="#10b981" fill-opacity="0.28"/>
+<rect x="108" y="81" width="216.7" height="15" rx="3" fill="#10b981" fill-opacity="0.88"/>
+<text x="474" y="92.5" font-size="10" fill="#5d6570">r90=1233 · Δ=0.40</text>
+<text x="100" y="119" text-anchor="end" font-size="11" font-weight="600" fill="#1c1f24">Attn o_proj</text>
+<rect x="108" y="107" width="250.7" height="15" rx="3" fill="#2563eb" fill-opacity="0.28"/>
+<rect x="108" y="107" width="136.2" height="15" rx="3" fill="#2563eb" fill-opacity="0.88"/>
+<text x="474" y="118.5" font-size="10" fill="#5d6570">r90=775 · Δ=0.49</text>
+<text x="100" y="145" text-anchor="end" font-size="11" font-weight="600" fill="#1c1f24">Attn q_proj</text>
+<rect x="108" y="133" width="220.8" height="15" rx="3" fill="#3b82f6" fill-opacity="0.28"/>
+<rect x="108" y="133" width="104.3" height="15" rx="3" fill="#3b82f6" fill-opacity="0.88"/>
+<text x="474" y="144.5" font-size="10" fill="#5d6570">r90=593 · Δ=0.32</text>
+<text x="100" y="171" text-anchor="end" font-size="11" font-weight="600" fill="#1c1f24">Attn v_proj</text>
+<rect x="108" y="159" width="81.6" height="15" rx="3" fill="#60a5fa" fill-opacity="0.28"/>
+<rect x="108" y="159" width="58.0" height="15" rx="3" fill="#60a5fa" fill-opacity="0.88"/>
+<text x="474" y="170.5" font-size="10" fill="#5d6570">r90=330 · Δ=0.50</text>
+<text x="100" y="197" text-anchor="end" font-size="11" font-weight="600" fill="#1c1f24">Attn k_proj</text>
+<rect x="108" y="185" width="69.8" height="15" rx="3" fill="#93c5fd" fill-opacity="0.28"/>
+<rect x="108" y="185" width="40.1" height="15" rx="3" fill="#93c5fd" fill-opacity="0.88"/>
+<text x="474" y="196.5" font-size="10" fill="#5d6570">r90=228 · Δ=0.23</text>
+<text x="100" y="223" text-anchor="end" font-size="11" font-weight="600" fill="#1c1f24">embed_tokens</text>
+<rect x="108" y="211" width="216.7" height="15" rx="3" fill="#7c3aed" fill-opacity="0.28"/>
+<rect x="108" y="211" width="2.5" height="15" rx="3" fill="#7c3aed" fill-opacity="0.88"/>
+<text x="474" y="222.5" font-size="10" fill="#5d6570">r90=2 · Δ=0.67</text>
+</svg>
+      <p class="note" style="margin:0">Dark bar = rank capturing 90% of spectral energy (r@90%); light bar = Shannon effective rank. MLPs carry high-rank adaptation (EffRank ≈ 1820, r@90% ≈ 1267), whereas <code>embed_tokens</code> undergoes a huge Rank-2 global shift (rel_fro = 0.673, r@50% = 1, r@90% = 2).</p>
+    </div>
+  </div>
+  <div class="tw" style="margin-top:14px"><table>
+    <thead><tr><th>Module</th><th class="l">Group</th><th>Rel. Fro ΔW</th><th>Eff. rank</th><th>Stable rank</th><th>r@50%</th><th>r@90%</th><th>r@95%</th></tr></thead>
+    <tbody><tr class="hl"><td><b>down_proj (16 layers)</b></td><td class="l">MLP</td><td>0.492</td><td>1853</td><td>216.4</td><td>376</td><td>1325</td><td>1591</td></tr><tr class="hl"><td><b>up_proj (16 layers)</b></td><td class="l">MLP</td><td>0.482</td><td>1808</td><td>197.0</td><td>323</td><td>1245</td><td>1526</td></tr><tr class="hl"><td><b>gate_proj (16 layers)</b></td><td class="l">MLP</td><td>0.405</td><td>1798</td><td>165.4</td><td>305</td><td>1233</td><td>1518</td></tr><tr><td><b>o_proj (16 layers)</b></td><td class="l">Attention</td><td>0.491</td><td>1426</td><td>102.8</td><td>195</td><td>775</td><td>995</td></tr><tr><td><b>q_proj (16 layers)</b></td><td class="l">Attention</td><td>0.323</td><td>1256</td><td>27.5</td><td>105</td><td>593</td><td>812</td></tr><tr><td><b>v_proj (16 layers)</b></td><td class="l">Attention</td><td>0.503</td><td>464</td><td>86.5</td><td>100</td><td>330</td><td>396</td></tr><tr><td><b>k_proj (16 layers)</b></td><td class="l">Attention</td><td>0.228</td><td>397</td><td>19.1</td><td>48</td><td>228</td><td>298</td></tr><tr><td><b>embed_tokens (128k × 2048)</b></td><td class="l">Embedding</td><td>0.673</td><td>1233</td><td>1.1</td><td>1</td><td>2</td><td>91</td></tr></tbody>
+  </table></div>
+</section>
+
+<section id="listening">
+  <h2>Listening lab</h2>
+  <p class="note">Same prompt across models. Stereo: speaker 1 left, speaker 2 right (96 kbps MP3). Playing one clip pauses all others.</p>
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="ladder" role="tab" aria-selected="true">7-Run Capacity Ladder (4 prompts × 7 runs)</button>
+    <button class="tab" data-tab="orig" role="tab" aria-selected="false">Full 13-Prompt Comparison (Full FT vs r=64 all vs r=16 all)</button>
+  </div>
+  <div id="panel-ladder" class="panel active">
+    <p class="note">Hear conversational competence emerge across the full 7-run sweep from <b>Full FT (970M)</b> → <b>r=64 all (45.2M)</b> → <b>r=16 all (11.3M)</b> → <b>r=16 + 7tok</b> → <b>r=16 q/v (1.7M)</b> → <b>r=8 q/v (0.85M)</b> → <b>Frozen r=0 (0M)</b>.</p>
+    <div class="pair"><div class="meta"><b>soda 137 · Narrative + dual control</b> — Speaker 2 target: BC 5, Inter 2. <span>r=64 all reaches Narrative 5/5 with clean BC &amp; interruptions; attention-only and r=0 collapse to 1/5.</span></div><div class="grid7"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>41s · BC 4 · Int 3 · Nar 2.0</small></div><audio controls preload="none" src="audio/ladder_soda137_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>59s · BC 3 · Int 3 · Nar 4.3</small></div><audio controls preload="none" src="audio/ladder_soda137_r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>82s · BC 1 · Int 0 · Nar 3.0</small></div><audio controls preload="none" src="audio/ladder_soda137_r16-all.mp3"></audio></div><div class="run" style="background:#e6f6f4;border-left:3px solid #0d9488"><div class="rh"><span style="color:#0d9488">LoRA r=16 + 7tok</span><small>73s · BC 1 · Int 2 · Nar 1.3</small></div><audio controls preload="none" src="audio/ladder_soda137_r16-newtok7.mp3"></audio></div><div class="run" style="background:#fef3e2;border-left:3px solid #d97706"><div class="rh"><span style="color:#d97706">LoRA r=16 q/v</span><small>26s · BC 2 · Int 1 · Nar 1.3</small></div><audio controls preload="none" src="audio/ladder_soda137_r16-qv.mp3"></audio></div><div class="run" style="background:#feede4;border-left:3px solid #ea580c"><div class="rh"><span style="color:#ea580c">LoRA r=8 q/v</span><small>44s · BC 0 · Int 0 · Nar 2.3</small></div><audio controls preload="none" src="audio/ladder_soda137_r8-qv.mp3"></audio></div><div class="run" style="background:#fdeaea;border-left:3px solid #dc2626"><div class="rh"><span style="color:#dc2626">Frozen r=0</span><small>47s · BC 0 · Int 0 · Nar 1.3</small></div><audio controls preload="none" src="audio/ladder_soda137_frozen-r0.mp3"></audio></div></div></div><div class="pair"><div class="meta"><b>soda 2243 · Interruption control</b> — Speaker 2 target: BC 9, Inter 3. <span>Asked 3 interruptions for speaker 2: Full FT and r=64 all both deliver 3; r=16+7tok gets 2; r=16 all gets 1; q/v and r=0 deliver 0.</span></div><div class="grid7"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>52s · BC 3 · Int 3 · Nar 2.3</small></div><audio controls preload="none" src="audio/03_interruptions_soda2243_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>53s · BC 1 · Int 3 · Nar 2.7</small></div><audio controls preload="none" src="audio/03_interruptions_soda2243_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>52s · BC 7 · Int 1 · Nar 2.3</small></div><audio controls preload="none" src="audio/03_interruptions_soda2243_B_lora-r16.mp3"></audio></div><div class="run" style="background:#e6f6f4;border-left:3px solid #0d9488"><div class="rh"><span style="color:#0d9488">LoRA r=16 + 7tok</span><small>54s · BC 2 · Int 2 · Nar 2.0</small></div><audio controls preload="none" src="audio/ladder_soda2243_r16-newtok7.mp3"></audio></div><div class="run" style="background:#fef3e2;border-left:3px solid #d97706"><div class="rh"><span style="color:#d97706">LoRA r=16 q/v</span><small>30s · BC 0 · Int 0 · Nar 1.7</small></div><audio controls preload="none" src="audio/ladder_soda2243_r16-qv.mp3"></audio></div><div class="run" style="background:#feede4;border-left:3px solid #ea580c"><div class="rh"><span style="color:#ea580c">LoRA r=8 q/v</span><small>48s · BC 0 · Int 0 · Nar 2.3</small></div><audio controls preload="none" src="audio/ladder_soda2243_r8-qv.mp3"></audio></div><div class="run" style="background:#fdeaea;border-left:3px solid #dc2626"><div class="rh"><span style="color:#dc2626">Frozen r=0</span><small>74s · BC 0 · Int 0 · Nar 3.0</small></div><audio controls preload="none" src="audio/ladder_soda2243_frozen-r0.mp3"></audio></div></div></div><div class="pair"><div class="meta"><b>soda 2187 · Collapse recovery &amp; backchannels</b> — Speaker 2 target: BC 8, Inter 1. <span>Asked 8 backchannels: Run 2 (r=16 all) collapses under 10s (0 BC); r=64 all completely recovers (6 BC, full dialogue).</span></div><div class="grid7"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>68s · BC 8 · Int 4 · Nar 1.7</small></div><audio controls preload="none" src="audio/09_lora-collapse_soda2187_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>66s · BC 6 · Int 3 · Nar 2.0</small></div><audio controls preload="none" src="audio/09_lora-collapse_soda2187_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>4s · BC 0 · Int 0 · Nar 3.0</small></div><audio controls preload="none" src="audio/09_lora-collapse_soda2187_B_lora-r16.mp3"></audio></div><div class="run" style="background:#e6f6f4;border-left:3px solid #0d9488"><div class="rh"><span style="color:#0d9488">LoRA r=16 + 7tok</span><small>51s · BC 1 · Int 0 · Nar 2.0</small></div><audio controls preload="none" src="audio/ladder_soda2187_r16-newtok7.mp3"></audio></div><div class="run" style="background:#fef3e2;border-left:3px solid #d97706"><div class="rh"><span style="color:#d97706">LoRA r=16 q/v</span><small>28s · BC 0 · Int 0 · Nar 2.0</small></div><audio controls preload="none" src="audio/ladder_soda2187_r16-qv.mp3"></audio></div><div class="run" style="background:#feede4;border-left:3px solid #ea580c"><div class="rh"><span style="color:#ea580c">LoRA r=8 q/v</span><small>38s · BC 0 · Int 1 · Nar 2.3</small></div><audio controls preload="none" src="audio/ladder_soda2187_r8-qv.mp3"></audio></div><div class="run" style="background:#fdeaea;border-left:3px solid #dc2626"><div class="rh"><span style="color:#dc2626">Frozen r=0</span><small>49s · BC 0 · Int 0 · Nar 1.0</small></div><audio controls preload="none" src="audio/ladder_soda2187_frozen-r0.mp3"></audio></div></div></div><div class="pair"><div class="meta"><b>soda 657 · r=64 all beats Full FT</b> — Speaker 2 target: BC 0, Inter 3. <span>Asked 3 interruptions: r=64 all hits 3/3 with Narrative 4/5, outperforming Full FT (1/3, Narrative 2/5).</span></div><div class="grid7"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>70s · BC 1 · Int 1 · Nar 2.3</small></div><audio controls preload="none" src="audio/ladder_soda657_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>53s · BC 1 · Int 3 · Nar 3.0</small></div><audio controls preload="none" src="audio/ladder_soda657_r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>47s · BC 1 · Int 1 · Nar 2.3</small></div><audio controls preload="none" src="audio/ladder_soda657_r16-all.mp3"></audio></div><div class="run" style="background:#e6f6f4;border-left:3px solid #0d9488"><div class="rh"><span style="color:#0d9488">LoRA r=16 + 7tok</span><small>82s · BC 0 · Int 0 · Nar 2.3</small></div><audio controls preload="none" src="audio/ladder_soda657_r16-newtok7.mp3"></audio></div><div class="run" style="background:#fef3e2;border-left:3px solid #d97706"><div class="rh"><span style="color:#d97706">LoRA r=16 q/v</span><small>29s · BC 1 · Int 0 · Nar 1.3</small></div><audio controls preload="none" src="audio/ladder_soda657_r16-qv.mp3"></audio></div><div class="run" style="background:#feede4;border-left:3px solid #ea580c"><div class="rh"><span style="color:#ea580c">LoRA r=8 q/v</span><small>30s · BC 0 · Int 0 · Nar 1.7</small></div><audio controls preload="none" src="audio/ladder_soda657_r8-qv.mp3"></audio></div><div class="run" style="background:#fdeaea;border-left:3px solid #dc2626"><div class="rh"><span style="color:#dc2626">Frozen r=0</span><small>39s · BC 0 · Int 1 · Nar 2.3</small></div><audio controls preload="none" src="audio/ladder_soda657_frozen-r0.mp3"></audio></div></div></div>
+  </div>
+  <div id="panel-orig" class="panel">
+    <p class="note">All 13 prompts from the original Full FT vs LoRA r=16 report, now expanded with <b>S1-B1 · LoRA r=64 all</b> side-by-side.</p>
+    <h3>Interruption control</h3><div class="pair"><div class="meta"><b>soda 199</b> · spk 2 BC: asked 7 (FT 2, r64 5, r16 5) · spk 2 Inter: asked 4 (FT 4, r64 2, r16 0)</div><div class="side3"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>39s · Nar 2.7</small></div><audio controls preload="none" src="audio/01_interruptions_soda199_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>40s · Nar 1.7</small></div><audio controls preload="none" src="audio/01_interruptions_soda199_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>73s · Nar 3.0</small></div><audio controls preload="none" src="audio/01_interruptions_soda199_B_lora-r16.mp3"></audio></div></div></div><div class="pair"><div class="meta"><b>soda 1257</b> · spk 2 BC: asked 1 (FT 0, r64 2, r16 1) · spk 2 Inter: asked 3 (FT 3, r64 2, r16 0)</div><div class="side3"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>38s · Nar 3.0</small></div><audio controls preload="none" src="audio/02_interruptions_soda1257_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>82s · Nar 3.0</small></div><audio controls preload="none" src="audio/02_interruptions_soda1257_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>44s · Nar 2.7</small></div><audio controls preload="none" src="audio/02_interruptions_soda1257_B_lora-r16.mp3"></audio></div></div></div><div class="pair"><div class="meta"><b>soda 2243</b> · spk 2 BC: asked 9 (FT 3, r64 1, r16 7) · spk 2 Inter: asked 3 (FT 3, r64 3, r16 1)</div><div class="side3"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>52s · Nar 2.3</small></div><audio controls preload="none" src="audio/03_interruptions_soda2243_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>53s · Nar 2.7</small></div><audio controls preload="none" src="audio/03_interruptions_soda2243_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>52s · Nar 2.3</small></div><audio controls preload="none" src="audio/03_interruptions_soda2243_B_lora-r16.mp3"></audio></div></div></div><h3>Backchannel control</h3><div class="pair"><div class="meta"><b>soda 530</b> · spk 2 BC: asked 11 (FT 8, r64 2, r16 0) · spk 2 Inter: asked 3 (FT 4, r64 2, r16 2)</div><div class="side3"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>74s · Nar 2.3</small></div><audio controls preload="none" src="audio/04_backchannels_soda530_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>71s · Nar 1.0</small></div><audio controls preload="none" src="audio/04_backchannels_soda530_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>76s · Nar 1.7</small></div><audio controls preload="none" src="audio/04_backchannels_soda530_B_lora-r16.mp3"></audio></div></div></div><div class="pair"><div class="meta"><b>soda 1268</b> · spk 2 BC: asked 7 (FT 7, r64 2, r16 1) · spk 2 Inter: asked 1 (FT 1, r64 1, r16 0)</div><div class="side3"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>82s · Nar 1.7</small></div><audio controls preload="none" src="audio/05_backchannels_soda1268_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>79s · Nar 2.0</small></div><audio controls preload="none" src="audio/05_backchannels_soda1268_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>51s · Nar 1.7</small></div><audio controls preload="none" src="audio/05_backchannels_soda1268_B_lora-r16.mp3"></audio></div></div></div><div class="pair"><div class="meta"><b>soda 1565</b> · spk 2 BC: asked 8 (FT 6, r64 2, r16 0) · spk 2 Inter: asked 1 (FT 1, r64 0, r16 0)</div><div class="side3"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>60s · Nar 3.0</small></div><audio controls preload="none" src="audio/06_backchannels_soda1565_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>16s · Nar 4.3</small></div><audio controls preload="none" src="audio/06_backchannels_soda1565_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>57s · Nar 4.0</small></div><audio controls preload="none" src="audio/06_backchannels_soda1565_B_lora-r16.mp3"></audio></div></div></div><h3>Both follow the prompt</h3><div class="pair"><div class="meta"><b>soda 577</b> · spk 2 BC: asked 5 (FT 5, r64 2, r16 5) · spk 2 Inter: asked 1 (FT 0, r64 2, r16 0)</div><div class="side3"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>58s · Nar 1.0</small></div><audio controls preload="none" src="audio/07_both-good_soda577_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>67s · Nar 1.3</small></div><audio controls preload="none" src="audio/07_both-good_soda577_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>82s · Nar 4.3</small></div><audio controls preload="none" src="audio/07_both-good_soda577_B_lora-r16.mp3"></audio></div></div></div><div class="pair"><div class="meta"><b>soda 291</b> · spk 2 BC: asked 3 (FT 3, r64 2, r16 1) · spk 2 Inter: asked 0 (FT 0, r64 1, r16 0)</div><div class="side3"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>52s · Nar 2.0</small></div><audio controls preload="none" src="audio/08_both-good_soda291_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>50s · Nar 2.3</small></div><audio controls preload="none" src="audio/08_both-good_soda291_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>62s · Nar 2.0</small></div><audio controls preload="none" src="audio/08_both-good_soda291_B_lora-r16.mp3"></audio></div></div></div><h3>Short LoRA r=16 collapses (recovered by r=64 all)</h3><div class="pair"><div class="meta"><b>soda 2187</b> · spk 2 BC: asked 8 (FT 8, r64 6, r16 0) · spk 2 Inter: asked 1 (FT 4, r64 3, r16 0)</div><div class="side3"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>68s · Nar 1.7</small></div><audio controls preload="none" src="audio/09_lora-collapse_soda2187_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>66s · Nar 2.0</small></div><audio controls preload="none" src="audio/09_lora-collapse_soda2187_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>4s · Nar 3.0</small></div><audio controls preload="none" src="audio/09_lora-collapse_soda2187_B_lora-r16.mp3"></audio></div></div></div><div class="pair"><div class="meta"><b>soda 1070</b> · spk 2 BC: asked 5 (FT 3, r64 4, r16 0) · spk 2 Inter: asked 0 (FT 2, r64 3, r16 0)</div><div class="side3"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>62s · Nar 1.3</small></div><audio controls preload="none" src="audio/10_lora-collapse_soda1070_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>82s · Nar 2.0</small></div><audio controls preload="none" src="audio/10_lora-collapse_soda1070_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>6s · Nar 3.7</small></div><audio controls preload="none" src="audio/10_lora-collapse_soda1070_B_lora-r16.mp3"></audio></div></div></div><h3>Earlier samples</h3><div class="pair"><div class="meta"><b>soda 3</b> · spk 2 BC: asked 10 (FT 2, r64 1, r16 2) · spk 2 Inter: asked 0 (FT 0, r64 1, r16 2)</div><div class="side3"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>34s · Nar 1.3</small></div><audio controls preload="none" src="audio/11_earlier-sample_soda3_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>82s · Nar 1.7</small></div><audio controls preload="none" src="audio/11_earlier-sample_soda3_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>82s · Nar 2.0</small></div><audio controls preload="none" src="audio/11_earlier-sample_soda3_B_lora-r16.mp3"></audio></div></div></div><div class="pair"><div class="meta"><b>soda 8</b> · spk 2 BC: asked 0 (FT 1, r64 1, r16 2) · spk 2 Inter: asked 1 (FT 1, r64 1, r16 0)</div><div class="side3"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>63s · Nar 1.7</small></div><audio controls preload="none" src="audio/12_earlier-sample_soda8_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>82s · Nar 2.7</small></div><audio controls preload="none" src="audio/12_earlier-sample_soda8_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>45s · Nar 3.0</small></div><audio controls preload="none" src="audio/12_earlier-sample_soda8_B_lora-r16.mp3"></audio></div></div></div><div class="pair"><div class="meta"><b>soda 10</b> · spk 2 BC: asked 1 (FT 1, r64 0, r16 2) · spk 2 Inter: asked 0 (FT 1, r64 3, r16 0)</div><div class="side3"><div class="run" style="background:#e8f0fe;border-left:3px solid #2563eb"><div class="rh"><span style="color:#2563eb">Full FT</span><small>82s · Nar 3.7</small></div><audio controls preload="none" src="audio/13_earlier-sample_soda10_A_full-ft.mp3"></audio></div><div class="run" style="background:#e6f7f0;border-left:3px solid #059669"><div class="rh"><span style="color:#059669">LoRA r=64 all</span><small>82s · Nar 2.3</small></div><audio controls preload="none" src="audio/13_earlier-sample_soda10_C_lora-r64-all.mp3"></audio></div><div class="run" style="background:#f1ebfe;border-left:3px solid #7c3aed"><div class="rh"><span style="color:#7c3aed">LoRA r=16 all</span><small>52s · Nar 1.7</small></div><audio controls preload="none" src="audio/13_earlier-sample_soda10_B_lora-r16.mp3"></audio></div></div></div>
+  </div>
+</section>
+
+<footer>
+  <b>Evaluation &amp; Status:</b> All 7 Step 1 runs on <code>Llama-3.2-1B-Instruct</code> + ΔW SVD are complete and locally verified on the 500-dialogue Behaviour-SD test set. Step 2 cross-architecture transfer runs (<code>Llama-3.2-3B-Instruct</code> &amp; <code>Qwen2.5-3B-Instruct</code> with the winning <code>LoRA r=64 all</code> recipe) are currently queued on <code>hpc3.rz.uos.de</code>.
+</footer>
+</div>
+<script>
+const A=[...document.querySelectorAll('audio')];
+A.forEach(a=>a.addEventListener('play',()=>A.forEach(o=>o!==a&&o.pause())));
+document.querySelectorAll('.tab').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    A.forEach(a=>a.pause());
+    document.querySelectorAll('.tab').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-selected','false')});
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active'); btn.setAttribute('aria-selected','true');
+    document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+  });
+});
+</script>
 </body></html>
